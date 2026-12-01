@@ -1,0 +1,16 @@
+# Inference-only deps for the web app. gradio and spaces come with the Gradio SDK / ZeroGPU image.
+# Versions match the local .venv so the pickled models load.
+torch==2.8.0
+torchvision==0.23.0
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.1
+scikit-learn==1.9.1
+pillow==13.0.0
+python-multipart
+# quantum circuits: PennyLane (+ C++ lightning simulator) and Qiskit Aer for noisy 10-12 qubit circuits
+pennylane==0.45.1
+pennylane-lightning==0.45.0
+pennylane-qiskit==0.45.1
+qiskit==2.6.2
+qiskit-aer==0.17.2
