@@ -1,0 +1,37 @@
+[project]
+name = "quantum-cancer-qml"
+version = "0.1.0"
+description = "Hybrid quantum-classical (VQC) classifiers on BreastMNIST / PathMNIST"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "pennylane>=0.38",
+    "medmnist>=3.0",
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "pillow",
+    "ipykernel",
+    "jupyterlab",
+    "ipywidgets",
+    "pennylane-qiskit==0.45.1",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.34",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# CUDA 12.4 build of PyTorch (works with the GTX 1650 and current NVIDIA drivers)
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+torchvision = { index = "pytorch-cu124" }

@@ -1,0 +1,17 @@
+# Python / env
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Generated archive (artifacts/ is kept: the trained models and result pickles are 24 MB and take ~3 days to regenerate)
+results.zip
+.pytest_cache/
+
+# Deployment build output (./deploy/build_space.sh)
+deploy/space/
+
+# Misc
+.gradio/
+flagged/
+.DS_Store
