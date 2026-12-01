@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quantum Cancer Lab</title>
+  <meta name="description" content="Hybrid quantum-classical cancer image classifier with a step-by-step quantum circuit simulator.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%2300a76f' stroke-width='2.5'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4.5' fill='none' stroke='%2300a76f' stroke-width='1.6'/%3E%3Cline x1='16' y1='16' x2='23' y2='7' stroke='%2300a76f' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='23' cy='7' r='2.6' fill='%2300a76f'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <script>
+    try { const t = localStorage.getItem("qcl-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="13" fill="none" stroke="#00a76f" stroke-width="2.4"/>
+        <ellipse cx="16" cy="16" rx="13" ry="4.5" fill="none" stroke="#00a76f" stroke-width="1.4" opacity=".7"/>
+        <line x1="16" y1="16" x2="23" y2="7" stroke="#00a76f" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="23" cy="7" r="2.6" fill="#00a76f"/>
+      </svg>
+      <div>Quantum Cancer Lab<small>Hybrid VQC · 6–12 qubits</small></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="classify" class="active">Classify</button>
+      <button data-view="lab">Circuit Lab</button>
+      <button data-view="results">Results</button>
+      <button data-view="learn">Learn</button>
+    </nav>
+    <div class="spacer"></div>
+    <span class="chip" id="device-chip"><span class="dot"></span><span>connecting…</span></span>
+    <button class="icon-btn" id="theme-btn" title="Toggle light / dark theme" aria-label="Toggle theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <!-- ======================================================= CLASSIFY -->
+    <section class="view active" id="view-classify">
+      <div class="hero">
+        <div class="eyebrow">Hybrid quantum-classical classifier</div>
+        <h1>See a <span class="grad-text">quantum circuit</span> read a medical image</h1>
+        <p>Upload an image. A classical network turns it into 6 numbers, a 6-qubit circuit makes the prediction, and
+          you can push the simulated hardware noise up to watch the quantum answer drift.</p>
+      </div>
+
+      <div class="grid grid-classify">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h3><span class="step-num">1</span>Choose an image</h3></div>
+            <div class="segmented" id="task-switch"></div>
+            <div style="height:12px"></div>
+            <label class="dropzone" id="drop">
+              <input type="file" id="file" accept="image/*" hidden>
+              <div class="placeholder" id="drop-ph">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                <b>Drop an image here or click to upload</b>
+                <span class="small muted" id="drop-hint">PNG or JPG</span>
+              </div>
+              <img id="preview" class="hidden" alt="Uploaded image">
+              <div class="scan"></div>
+            </label>
+            <div class="gallery-head">
+              <div><b>Test-set images</b><div class="hint">never seen in training · true label shown</div></div>
+              <div class="gallery-tools">
+                <select id="gallery-class" aria-label="Filter by class"></select>
+                <button class="icon-btn" id="gallery-shuffle" title="Show other images" aria-label="Shuffle images">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="examples" id="examples"></div>
+            <div class="tally" id="tally"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3><span class="step-num">2</span>Quantum hardware</h3></div>
+            <div class="field" style="margin-top:0">
+              <div class="field-row"><span>Device noise profile</span></div>
+              <select id="device" class="wide"></select>
+              <span class="hint" id="device-note"></span>
+            </div>
+            <div class="field">
+              <div class="field-row"><span>Two-qubit gate error</span><output id="noise-out">0%</output></div>
+              <input type="range" id="noise" min="0" max="10" step="0.05" value="0">
+            </div>
+            <div class="field">
+              <div class="field-row"><span>Readout error</span><output id="readout-out">0%</output></div>
+              <input type="range" id="readout" min="0" max="5" step="0.05" value="0">
+              <span class="hint">Chance that a measured 0 is reported as 1 (or vice versa).</span>
+            </div>
+            <div class="field">
+              <div class="field-row"><span>Measurement shots</span><output id="shots-out">1,000</output></div>
+              <input type="range" id="shots" min="0" max="10000" step="100" value="1000">
+              <span class="hint">How many times the circuit is run and measured. 0 = exact (infinite shots).</span>
+            </div>
+            <div class="field" id="circuit-field">
+              <div class="field-row"><span>Circuit size</span><output id="circuit-out">6 qubits · CNOT ring</output></div>
+              <div class="segmented full" id="qubit-switch"></div>
+              <div style="height:8px"></div>
+              <div class="segmented full" id="ring-switch">
+                <button data-ring="CNOT" class="active">CNOT ring</button>
+                <button data-ring="CZ">CZ ring</button>
+              </div>
+              <span class="hint" id="circuit-note">n qubits = n PCA features. Each size is its own trained model.</span>
+            </div>
+            <div class="field">
+              <div class="field-row"><span>Quantum model</span></div>
+              <div class="segmented full" id="model-switch">
+                <button data-model="ideal" class="active">Trained ideal</button>
+                <button data-model="aware">Noise-aware</button>
+              </div>
+              <span class="hint">Noise-aware models were trained on a noisy simulator; the one trained closest to the current gate error is used.</span>
+            </div>
+            <div class="field" id="mitigation-field">
+              <div class="field-row"><span>Error mitigation</span></div>
+              <div class="segmented full" id="mitigation-switch">
+                <button data-mit="none" class="active">None</button>
+                <button data-mit="rem">Readout</button>
+                <button data-mit="zne">ZNE</button>
+                <button data-mit="both">Both</button>
+              </div>
+              <span class="hint" id="mitigation-note">Post-processing that estimates the noise-free result from extra circuit runs. No extra qubits, unlike error correction.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h3><span class="step-num">3</span>Prediction</h3>
+              <button class="btn primary" id="to-lab" disabled>
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Watch it run on the circuit
+              </button>
+            </div>
+            <div id="result-empty" class="empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.2"/><path d="M12 12l4-6"/></svg>
+              <div>Pick an image to see three models side by side.</div>
+            </div>
+            <div id="result" class="hidden">
+              <div class="truth" id="truth"></div>
+              <div class="verdict" id="verdict"></div>
+              <div class="model-cards" id="model-cards"></div>
+              <div class="mitigation-detail hidden" id="mitigation-detail"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Noise sweep for this image</h3>
+              <div class="legend" id="sweep-legend"></div>
+            </div>
+            <div id="sweep-chart"><div class="empty small">The curve appears after a prediction.</div></div>
+            <p class="hint" style="margin-top:8px">Each noisy gate pulls the qubit's measurement toward 50/50, so the quantum probability slides toward the
+              middle. The classical model doesn't run on quantum hardware, so its line is flat.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 id="features-title">6 features → 6 qubit rotations</h3>
+              <span class="sub">θ = (π/2)·tanh(z)</span>
+            </div>
+            <div id="features"><div class="empty small">ResNet18 → PCA gives 6 numbers; each one turns one qubit.</div></div>
+          </div>
+
+          <div class="card hidden" id="scaling-card">
+            <div class="card-head">
+              <h3>Same image, more qubits</h3>
+              <span class="sub">6 → 12 qubits = PCA features</span>
+            </div>
+            <div id="scaling-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= LAB -->
+    <section class="view" id="view-lab">
+      <div class="hero">
+        <div class="eyebrow">Circuit Lab · step-by-step simulation</div>
+        <h1>Watch the qubits <span class="grad-text">rotate, entangle and collapse</span></h1>
+        <p>Every step below is computed with PennyLane's density-matrix simulator (default.mixed) on the trained circuit. Press play, or click any
+          gate in the circuit to jump to it. Drag a Bloch sphere to rotate the view.</p>
+      </div>
+
+      <div class="lab-toolbar">
+        <div class="segmented" id="source-switch">
+          <button data-src="image">Your image</button>
+          <button data-src="sliders">Feature sliders</button>
+          <button data-src="preset">Teaching presets</button>
+        </div>
+        <div class="grow"></div>
+        <select id="lab-device" aria-label="Device noise profile"></select>
+        <label class="mini-field">Gate error <input type="range" id="lab-noise" min="0" max="10" step="0.05" value="0"><output id="lab-noise-out">0%</output></label>
+        <label class="mini-field">Readout <input type="range" id="lab-readout" min="0" max="5" step="0.05" value="0"><output id="lab-readout-out">0%</output></label>
+        <label class="mini-field">Shots <input type="range" id="lab-shots" min="0" max="10000" step="100" value="1000"><output id="lab-shots-out">1,000</output></label>
+      </div>
+
+      <div class="card source-panel" id="source-panel"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Quantum circuit</h3>
+          <div class="legend small">
+            <span><i style="--c:var(--g-ry)"></i>RY rotation</span>
+            <span><i style="--c:var(--g-rz)"></i>RZ rotation</span>
+            <span><i style="--c:var(--g-ctrl)"></i>CNOT (● control, ⊕ target)</span>
+            <span><i style="--c:var(--g-ctrl)"></i>CZ (● ●)</span>
+          </div>
+        </div>
+        <div class="circuit-wrap" id="circuit"></div>
+        <div class="transport">
+          <button class="icon-btn" id="t-first" title="Back to start"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="icon-btn" id="t-prev" title="Previous step (←)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 5v14L6 12z"/></svg></button>
+          <button class="icon-btn play" id="t-play" title="Play / pause (space)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <button class="icon-btn" id="t-next" title="Next step (→)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l11-7z"/></svg></button>
+          <button class="icon-btn" id="t-last" title="Jump to measurement"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <select id="t-speed" title="Playback speed">
+            <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+          </select>
+          <input type="range" id="t-scrub" min="0" max="1" step="1" value="0" aria-label="Step">
+          <div class="step-label" id="t-label"></div>
+        </div>
+      </div>
+
+      <div style="height:20px"></div>
+      <div class="grid grid-lab">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h3>Bloch spheres <span class="sub">— one per qubit</span></h3>
+              <span class="sub">arrow length 1 = pure · shorter = entangled or noisy</span>
+            </div>
+            <div class="bloch-grid" id="blochs"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Outcome probabilities</h3><span class="sub" id="hist-sub"></span></div>
+            <div class="hist-wrap"><canvas id="hist"></canvas></div>
+            <p class="hint" style="margin-top:6px">Probability of reading each bitstring if you measured all qubits right now.</p>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card explain" id="explain"></div>
+          <div class="card">
+            <div class="card-head"><h3>Entanglement web</h3><span class="sub">line = mutual information between two qubits</span></div>
+            <svg class="web-svg" id="web" viewBox="0 0 300 300"></svg>
+            <p class="hint">Ring around a qubit = how entangled (mixed) it is with the rest, from 0 to 1 bit.</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:20px"></div>
+      <div class="card" id="measure-card">
+        <div class="card-head"><h3>Measurement &amp; readout</h3><span class="sub" id="measure-sub">reached at the last step</span></div>
+        <div id="measure"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================= RESULTS -->
+    <section class="view" id="view-results">
+      <div class="hero">
+        <div class="eyebrow">Test-set results</div>
+        <h1>How well do the <span class="grad-text">demo models</span> do?</h1>
+        <p id="results-intro">Single training seed, evaluated on held-out test images. The notebooks report multi-seed averages with confidence intervals.</p>
+      </div>
+      <div id="results-body" class="stack"></div>
+    </section>
+
+    <!-- ======================================================= LEARN -->
+    <section class="view" id="view-learn">
+      <div class="hero">
+        <div class="eyebrow">How it works</div>
+        <h1>From pixels to <span class="grad-text">qubits</span> and back</h1>
+        <p>The whole pipeline in five steps. The quantum part is a small variational circuit: a tiny neural network
+          whose "neurons" are qubit rotations.</p>
+      </div>
+      <div id="learn-body" class="stack"></div>
+    </section>
+  </main>
+
+  <footer>Educational research prototype for a Quantum Computing course project (CADT). <b>Not a medical diagnostic tool.</b></footer>
+  <div class="tooltip" id="tooltip"></div>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
