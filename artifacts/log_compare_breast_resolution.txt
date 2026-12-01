@@ -1,0 +1,28 @@
+08:33:58 resolution check, ResNet18 (device cuda)
+08:34:41    28x28 done
+08:35:39    64x64 done
+08:36:35    128x128 done
+08:37:32    224x224 done
+
+== resolution
+  ResNet18 @ 28x28   (feature dim 512, 6 PCA components keep 33.2% variance)
+      Logistic regression, all features      acc 0.833 +- 0.000   AUC 0.830 +- 0.000   (n=1)
+      Logistic regression, 6 PCA features    acc 0.724 +- 0.000   AUC 0.756 +- 0.000   (n=1)
+      MLP (6 features)                       acc 0.732 +- 0.028   AUC 0.771 +- 0.009   (n=5)
+      VQC, CNOT ring (6 features)            acc 0.695 +- 0.036   AUC 0.710 +- 0.019   (n=5)
+  ResNet18 @ 64x64   (feature dim 512, 6 PCA components keep 31.6% variance)
+      Logistic regression, all features      acc 0.859 +- 0.000   AUC 0.885 +- 0.000   (n=1)
+      Logistic regression, 6 PCA features    acc 0.808 +- 0.000   AUC 0.862 +- 0.000   (n=1)
+      MLP (6 features)                       acc 0.792 +- 0.022   AUC 0.864 +- 0.005   (n=5)
+      VQC, CNOT ring (6 features)            acc 0.754 +- 0.026   AUC 0.803 +- 0.021   (n=5)
+  ResNet18 @ 128x128   (feature dim 512, 6 PCA components keep 31.8% variance)
+      Logistic regression, all features      acc 0.814 +- 0.000   AUC 0.908 +- 0.000   (n=1)
+      Logistic regression, 6 PCA features    acc 0.827 +- 0.000   AUC 0.863 +- 0.000   (n=1)
+      MLP (6 features)                       acc 0.808 +- 0.019   AUC 0.876 +- 0.010   (n=5)
+      VQC, CNOT ring (6 features)            acc 0.822 +- 0.014   AUC 0.862 +- 0.012   (n=5)
+  ResNet18 @ 224x224   (feature dim 512, 6 PCA components keep 35.1% variance)
+      Logistic regression, all features      acc 0.833 +- 0.000   AUC 0.879 +- 0.000   (n=1)
+      Logistic regression, 6 PCA features    acc 0.776 +- 0.000   AUC 0.839 +- 0.000   (n=1)
+      MLP (6 features)                       acc 0.805 +- 0.022   AUC 0.859 +- 0.008   (n=5)
+      VQC, CNOT ring (6 features)            acc 0.765 +- 0.025   AUC 0.821 +- 0.022   (n=5)
+08:37:33 saved /home/hour/Documents/CADT/Y4 T1/Quantum Computing/project/results/E1_breast_resolution.csv

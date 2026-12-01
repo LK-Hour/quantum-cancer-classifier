@@ -1,0 +1,17 @@
+00:52:04 breast: features for 780 images
+00:54:12 path: features for 37184 images
+00:54:18 breast: feature threshold 40.3 (99.5th percentile of validation scores)
+00:54:18     rejected   0.6%  own test images (should pass) (n=156)
+00:54:18     rejected 100.0%  path images (other dataset) (n=300)
+00:54:18     rejected 100.0%  synthetic images (n=60)
+00:54:18     rejected 100.0%  icons and logos (n=14)
+00:54:18     rejected 100.0%  natural photos (scikit-image) (n=20)
+00:54:18     natural photos that passed: none
+00:54:36 path: feature threshold 46.6 (99.5th percentile of validation scores)
+00:54:36     rejected   2.4%  own test images (should pass) (n=2000)
+00:54:36     rejected 100.0%  breast images (other dataset) (n=156)
+00:54:36     rejected  93.3%  synthetic images (n=60)
+00:54:36     rejected 100.0%  icons and logos (n=14)
+00:54:36     rejected 100.0%  natural photos (scikit-image) (n=20)
+00:54:36     natural photos that passed: none
+00:54:36 saved /home/hour/Documents/CADT/Y4 T1/Quantum Computing/project/artifacts/ood_detectors.pkl
