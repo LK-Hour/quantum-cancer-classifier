@@ -15,7 +15,7 @@ large noisy circuits run on **Qiskit Aer** through `pennylane-qiskit`.
 | Noise-aware training | `default.mixed` (exact density matrix, differentiable) |
 | Noisy 10–12 qubit circuits | `qiskit.aer` with an equivalent Qiskit noise model, one sampled trajectory per shot |
 | Error mitigation | calibration circuits, global folding with `qml.adjoint`, `qml.noise.richardson_extrapolate` |
-| Circuit Lab | `default.mixed` + `qml.Snapshot`, `qml.math.reduce_dm` / `vn_entropy` / `mutual_info` / `purity`, `qml.sample` |
+| Circuit Lab | `default.qubit` (no gate noise, any size) or `default.mixed` (gate noise, ≤ 8 qubits) + `qml.Snapshot`, `qml.math.reduce_statevector` / `reduce_dm` / `vn_entropy` / `mutual_info` / `purity`, `qml.sample` (`qiskit.aer` for noisy shots at 10–12 qubits) |
 
 ## Project structure
 
@@ -136,8 +136,8 @@ diagnostic tool.
 - **Classify**: pick a test-set image (true label shown, filter by class, shuffle) or upload your own. Classical,
   ideal-quantum and noisy-quantum predictions side by side, each marked correct / wrong, plus a running score. Hardware
   panel: device profile, gate error, readout error, shots, trained-ideal vs noise-aware model.
-  **Circuit size**: pick 6/8/10/12 qubits and a CNOT or CZ ring (6 qubits + CNOT is the main model, the only one the
-  Circuit Lab animates and the only one with noise-aware variants). 14 is shown greyed out: not trained, hardware limitation. **Same image, more qubits**: the image's prediction
+  **Circuit size**: pick 6/8/10/12 qubits and a CNOT or CZ ring (6 qubits + CNOT is the main model and the only one with
+  noise-aware variants; the Circuit Lab animates whichever circuit is picked). **Same image, more qubits**: the image's prediction
   from every 6–12 qubit model, ideal and on the current hardware settings.
 - **Error mitigation** (6–12 qubit models; `qcancer/error_mitigation.py`): readout-error mitigation (calibration circuits,
   confusion-matrix inversion) and zero-noise extrapolation (folding at 1×/3×/5× noise, Richardson extrapolation),
@@ -147,7 +147,6 @@ diagnostic tool.
   9 teaching presets (including CZ). Links like `/#lab?preset=bell&step=2` open a given step.
 - **Results**: test metrics; ideal simulator vs device profiles; trained-ideal vs noise-aware under gate noise;
   accuracy heatmap over gate error × shots; accuracy, cost and noise vs qubit count, and why the CNOT and CZ rings differ.
-- **Learn**: pipeline explainer and glossary.
 
 ## Deployment
 

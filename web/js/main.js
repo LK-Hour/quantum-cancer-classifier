@@ -1,9 +1,8 @@
-import { $, $$, h, css, clearCssCache, pct, fmtInt, debounce, setRangeFill, toast, prettyClass, deg, qColor } from "./util.js";
+import { $, $$, h, css, clearCssCache, pct, fmtInt, debounce, setRangeFill, toast, prettyClass, deg, qColor, lock, attachTip } from "./util.js";
 import { api } from "./api.js";
 import { lineChart, legend } from "./charts.js";
 import { Lab } from "./lab.js";
 import { PRESETS } from "./presets.js";
-import { TERMS } from "./explain.js";
 import { redrawAll } from "./bloch.js";
 import { renderStudy } from "./study.js";
 import { renderScalingResults, renderScalingPanel } from "./scaling.js";
@@ -12,13 +11,13 @@ import { renderMitigationDetail, renderMitigationStudy } from "./mitigation.js";
 const TASK_TITLES = { breast: "Breast ultrasound", path: "Colorectal tissue" };
 const TASK_SUB = { breast: "2 classes", path: "9 classes" };
 const SERIES = { classical: "--s1", ideal: "--s2", noisy: "--s3", mitigated: "--s4" };
-const MODELS = [["classical", "Classical"], ["ideal", "Quantum · ideal"], ["noisy", "Quantum · noisy"], ["mitigated", "Quantum · mitigated"]];
+const MODELS = [["classical", "Classical"], ["ideal", "Quantum, ideal"], ["noisy", "Quantum, noisy"], ["mitigated", "Quantum, mitigated"]];
 const MIT_SHORT = { rem: "readout mitigation", zne: "ZNE", both: "readout mitigation + ZNE" };
 
 const state = {
   meta: null, task: "breast",
   hw: { device: "ideal", noise: 0, p1: null, readout: 0, shots: 1000, model: "ideal", qubits: 6, ring: "CNOT", mitigation: "none" },
-  blob: null, imageURL: null, source: null, result: null, x: null, labResult: null,
+  blob: null, imageURL: null, source: null, result: null, x: null,
   gallery: { cls: "", seed: 1, items: [] },
   tested: { breast: new Map(), path: new Map() },      // id -> {classical, ideal, noisy, mitigated?} correctness
   mitView: {},                                         // which qubit the ZNE plot shows
@@ -43,12 +42,14 @@ async function boot() {
     toast("Could not reach the server: " + e.message, true);
     return;
   }
-  $("#device-chip").innerHTML = `<span class="dot"></span><span>Models loaded · ${state.meta.device === "cuda" ? "GPU" : "CPU"}</span>`;
+  const gpu = state.meta.device === "cuda";
+  $("#device-chip").innerHTML = `<span class="dot"></span><span>Models loaded, ${gpu ? "GPU" : "CPU"}</span>`;
+  attachTip($("#device-chip"), `<div class="tt-title">Running on ${gpu ? "GPU" : "CPU"}</div>` +
+    "GPU is faster than CPU for the ResNet18 image step. The quantum circuits are simulated on the CPU either way, so the prediction is the same on both.");
   initHardware();
   initClassify();
   initLab();
   renderResults();
-  renderLearn();
   route();
 }
 
@@ -80,7 +81,7 @@ function initNav() {
 
 function route() {
   const [view, query] = (location.hash.slice(1) || "classify").split("?");
-  const v = ["classify", "lab", "results", "learn"].includes(view) ? view : "classify";
+  const v = ["classify", "lab", "results"].includes(view) ? view : "classify";
   $$(".view").forEach((el) => el.classList.toggle("active", el.id === `view-${v}`));
   $$("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   const params = new URLSearchParams(query || "");
@@ -101,7 +102,7 @@ function route() {
 function initHardware() {
   for (const sel of [$("#device"), $("#lab-device")]) {
     sel.append(h("option", { value: "custom" }, "Custom (sliders)"));
-    for (const d of state.meta.devices) sel.append(h("option", { value: d.id }, d.p2 ? `${d.name} · ${d.tech}` : d.name));
+    for (const d of state.meta.devices) sel.append(h("option", { value: d.id }, d.p2 ? `${d.name}, ${d.tech}` : d.name));
     sel.onchange = () => { setDevice(sel.value); rerun(); };
   }
   const bind = (ids, key, toNum = Number) => ids.forEach((id) => $(id).addEventListener("input", (e) => {
@@ -127,8 +128,21 @@ function circuitOptions(key = state.task) {
   return [...new Set([6, ...(sc ? sc.models : [])])].sort((a, b) => a - b);
 }
 
-// 14 qubits: not trained (hardware limitation of the simulating CPU, see report §7)
-const HW_LIMIT_14 = "14 qubits: not trained — hardware limitation. Simulating a 14-qubit circuit on the full PathMNIST dataset takes ~2.6 h per epoch on our CPU (each extra qubit doubles the cost), so the study stops at 12 qubits.";
+
+// noise-aware models exist only for 6 qubits + CNOT ring
+function awareLockReason() {
+  const { qubits: n, ring } = state.hw;
+  if (n === 6 && ring === "CNOT") return null;
+  return `Not available for ${n} qubits, ${ring} ring\nNoise-aware is only available for 6 qubits, CNOT ring.`;
+}
+const NO_IMAGE_REASON = "Not available yet\nPick or upload an image first.";
+
+// "n features → n qubit rotations" card: follows the chosen circuit size, before and between predictions
+function syncFeaturesCard() {
+  const n = state.hw.qubits;
+  $("#features-title").textContent = `${n} features → ${n} qubit rotations`;
+  if (!state.result) $("#features").innerHTML = `<div class="empty small">ResNet18 → PCA gives ${n} numbers; each one turns one qubit.</div>`;
+}
 
 function syncCircuit() {
   const opts = circuitOptions();
@@ -140,15 +154,20 @@ function syncCircuit() {
   for (const n of opts) {
     sw.append(h("button", { class: n === state.hw.qubits ? "active" : "", onclick: () => { state.hw.qubits = n; syncCircuit(); refreshPrediction(); } }, `${n}`));
   }
-  if (!opts.includes(14)) sw.append(h("button", { class: "limited", disabled: true, title: HW_LIMIT_14 }, "14"));
   $$("#ring-switch button").forEach((b) => b.classList.toggle("active", b.dataset.ring === state.hw.ring));
-  $("#circuit-out").textContent = `${state.hw.qubits} qubits · ${state.hw.ring} ring`;
+  $("#circuit-out").textContent = `${state.hw.qubits} qubits, ${state.hw.ring} ring`;
+  syncFeaturesCard();
   const demo = isDemoCircuit();
-  const limitNote = opts.includes(14) ? "" : " 14 qubits: hardware limitation (simulation too slow on our CPU, ~2.6 h per training epoch), not trained.";
   $("#circuit-note").textContent = (demo
     ? "n qubits = n PCA features. 6 qubits + CNOT ring is the main demo model (Circuit Lab, noise-aware training)."
-    : `${state.hw.qubits} PCA features → ${state.hw.qubits} qubits, ${2 * state.hw.qubits} ${state.hw.ring}s. Trained on PennyLane's ideal simulator; with noise it runs on default.mixed (≤ 8 qubits) or Qiskit Aer (10–12 qubits). Circuit Lab keeps showing the 6-qubit model.`) + limitNote;
-  $$("#model-switch button").forEach((b) => { if (b.dataset.model === "aware") b.disabled = !demo; });
+    : `${state.hw.qubits} PCA features → ${state.hw.qubits} qubits, ${2 * state.hw.qubits} ${state.hw.ring}s. Trained on PennyLane's ideal simulator; with noise it runs on default.mixed (≤ 8 qubits) or Qiskit Aer (10–12 qubits). Circuit Lab animates this circuit.`);
+  const awareReason = awareLockReason();
+  $$("#model-switch button").forEach((b) => { if (b.dataset.model === "aware") lock(b, awareReason); });
+  if (awareReason && state.hw.model === "aware") {       // the chosen circuit has no noise-aware model: fall back to ideal
+    state.hw.model = "ideal";
+    toast("Noise-aware is only available for 6 qubits, CNOT ring. Switched to the ideal model.");
+    syncHardware();
+  }
   syncMitigationNote();
 }
 
@@ -198,14 +217,14 @@ function syncHardware() {
     : hw.device === "ideal" ? "Perfect qubits: no gate or readout errors." : `Custom: one-qubit gate error = ${fmtErr(p1)} (gate error ÷ 10).`;
 }
 
-const rerun = debounce(() => { refreshPrediction(); refreshLab(true); }, 220);
+const rerun = debounce(() => { refreshPrediction(); if (state.labSource !== "image") refreshLab(true); }, 220);
 
 // ====================================================================== classify
 function initClassify() {
   const sw = $("#task-switch");
   for (const t of state.meta.tasks) {
     sw.append(h("button", { "data-task": t.key, class: t.key === state.task ? "active" : "", onclick: () => selectTask(t.key) },
-      `${TASK_TITLES[t.key]} · ${TASK_SUB[t.key]}`));
+      TASK_TITLES[t.key], h("span", { class: "task-sub" }, TASK_SUB[t.key])));
   }
   const file = $("#file"), drop = $("#drop");
   file.onchange = () => file.files[0] && useUpload(file.files[0]);
@@ -232,22 +251,22 @@ function fillClassFilter() {
   sel.append(h("option", { value: "" }, "All classes"));
   taskMeta().classes.forEach((c, i) => sel.append(h("option", { value: i }, `${prettyClass(c)} (${fmtInt(taskMeta().test_counts[i] || 0)})`)));
   sel.value = state.gallery.cls;
-  $("#drop-hint").textContent = state.task === "breast" ? "Grayscale breast ultrasound · PNG or JPG" : "Colour H&E tissue patch · PNG or JPG";
+  $("#drop-hint").textContent = state.task === "breast" ? "Grayscale breast ultrasound, PNG or JPG" : "Colour H&E tissue patch, PNG or JPG";
 }
 
 function selectTask(key) {
   if (key === state.task) return;
   state.task = key;
   $$("#task-switch button").forEach((b) => b.classList.toggle("active", b.dataset.task === key));
-  state.result = null; state.blob = null; state.source = null; state.x = null; state.labResult = null; state.gallery.cls = "";
+  state.result = null; state.blob = null; state.source = null; state.x = null; state.gallery.cls = "";
   resetScalingCard();
   syncCircuit();
   $("#preview").classList.add("hidden"); $("#drop-ph").classList.remove("hidden");
   $("#result").classList.add("hidden"); $("#result-empty").classList.remove("hidden");
-  $("#to-lab").disabled = true;
+  lock($("#to-lab"), NO_IMAGE_REASON);
   $("#sweep-chart").innerHTML = `<div class="empty small">The curve appears after a prediction.</div>`;
   $("#sweep-legend").innerHTML = "";
-  $("#features").innerHTML = `<div class="empty small">ResNet18 → PCA gives n numbers; each one turns one qubit.</div>`;
+  syncFeaturesCard();
   fillClassFilter();
   loadGallery();
   renderTally();
@@ -317,7 +336,7 @@ async function classifyWith(call) {
     state.showAnyway = false;
     afterResult();
     refreshScaling();
-    $("#to-lab").disabled = false;
+    lock($("#to-lab"), null);
     if (state.labSource !== "sliders") state.labSource = "image";
     renderSourcePanel();
     if (state.labSource === "image") loadImageTrace(false);
@@ -334,6 +353,8 @@ async function refreshPrediction() {
   try {
     state.result = state.x ? await api.runX(r.task, state.x, hwParams(), r.true_label) : await api.run(r.task, r.z, hwParams(), r.true_label);
     afterResult();
+    // the Circuit Lab animates the circuit Classify just ran (same qubits, ring and noise)
+    if (state.labSource === "image") { renderSourcePanel(); loadImageTrace(true); }
   } catch (e) { toast(e.message, true); }
   refreshScaling();
 }
@@ -401,7 +422,7 @@ function renderTally() {
 
 function renderPrediction() {
   const r = state.result, cls = r.classes, binary = cls.length === 2;
-  const demo = !!r.trace;
+  const demo = (r.qubits || 6) === 6 && (r.ring || "CNOT") === "CNOT";      // the main 6-qubit CNOT demo model
   const nq = r.qubits || 6;
   if (!r.params) {      // older server: take the demo model's parameter counts from /api/meta
     const pc = Object.values(taskMeta(r.task).params || {});
@@ -414,16 +435,16 @@ function renderPrediction() {
   const pc = argmax(P.classical), pi = argmax(P.ideal), pn = argmax(P.noisy);
   const truth = r.true_label;
   const d = deviceById(state.hw.device);
-  const hwName = d ? d.name : `${fmtErr(r.noise)} gate error${r.readout ? ` · ${fmtErr(r.readout)} readout` : ""}`;
+  const hwName = d ? d.name : `${fmtErr(r.noise)} gate error${r.readout ? `, ${fmtErr(r.readout)} readout` : ""}`;
   const shotsTxt = r.shots ? `${fmtInt(r.shots)} shots` : "exact";
   const cards = [
-    { key: "classical", kind: "Classical", name: demo ? `${binary ? "Tiny MLP" : "MLP"} · ${r.params.classical} params` : `MLP on ${nq} features · ${r.params.classical} params`, p: P.classical },
-    { key: "ideal", kind: "Quantum · ideal", name: `${nq}-qubit VQC${r.ring === "CZ" ? " (CZ ring)" : ""} · ${r.params.quantum} params · no noise`, p: P.ideal },
-    { key: "noisy", kind: "Quantum · noisy", name: `${hwName} · ${shotsTxt}`, p: P.noisy, used: r.model_used.label },
+    { key: "classical", kind: "Classical", name: demo ? `${binary ? "Tiny MLP" : "MLP"}, ${r.params.classical} params` : `MLP on ${nq} features, ${r.params.classical} params`, p: P.classical },
+    { key: "ideal", kind: "Quantum, ideal", name: `${nq}-qubit VQC${r.ring === "CZ" ? " (CZ ring)" : ""}, ${r.params.quantum} params, no noise`, p: P.ideal },
+    { key: "noisy", kind: "Quantum, noisy", name: `${hwName}, ${shotsTxt}`, p: P.noisy, used: r.model_used.label },
   ];
   if (P.mitigated) {
-    cards.push({ key: "mitigated", kind: "Quantum · mitigated", name: `${hwName} · ${MIT_SHORT[r.mitigation.method]}`, p: P.mitigated,
-      used: `${r.mitigation.circuit_runs} circuit runs${(r.mitigation.shots_each ?? r.shots) ? ` · ${fmtInt(r.mitigation.shots_total)} shots` : ""}` });
+    cards.push({ key: "mitigated", kind: "Quantum, mitigated", name: `${hwName}, ${MIT_SHORT[r.mitigation.method]}`, p: P.mitigated,
+      used: `${r.mitigation.circuit_runs} circuit runs${(r.mitigation.shots_each ?? r.shots) ? `, ${fmtInt(r.mitigation.shots_total)} shots` : ""}` });
   }
 
   const truthBox = $("#truth");
@@ -514,7 +535,7 @@ function renderPrediction() {
     const th = r.angles[q];
     body.append(h("tr", {},
       h("td", {}, h("span", { class: "qdot", style: { background: qColor(q) } }), `q${q}`),
-      h("td", {}, z.toFixed(3)), h("td", {}, `${th.toFixed(3)} rad · ${deg(th)}`), h("td", {}, pct((1 - Math.cos(th)) / 2, 0))));
+      h("td", {}, z.toFixed(3)), h("td", {}, `${th.toFixed(3)} rad, ${deg(th)}`), h("td", {}, pct((1 - Math.cos(th)) / 2, 0))));
   });
   tbl.append(body);
   $("#features-title").textContent = `${r.z.length} features → ${r.z.length} qubit rotations`;
@@ -542,7 +563,7 @@ function setSource(src) {
   state.labSource = src;
   $$("#source-switch button").forEach((b) => {
     b.classList.toggle("active", b.dataset.src === src);
-    if (b.dataset.src === "image") b.disabled = !state.result;
+    if (b.dataset.src === "image") lock(b, state.result ? null : NO_IMAGE_REASON);
   });
   renderSourcePanel();
   refreshLab(false);
@@ -551,16 +572,14 @@ function setSource(src) {
 function renderSourcePanel() {
   const p = $("#source-panel");
   p.innerHTML = "";
-  $$("#source-switch button").forEach((b) => { if (b.dataset.src === "image") b.disabled = !state.result; });
+  $$("#source-switch button").forEach((b) => { if (b.dataset.src === "image") lock(b, state.result ? null : NO_IMAGE_REASON); });
   if (state.labSource === "image" && state.result) {
     const r = state.result, k = argmax(r.predictions.noisy);
-    const truth = r.true_label != null ? ` · true label: ${prettyClass(r.classes[r.true_label])}` : "";
+    const truth = r.true_label != null ? `, true label: ${prettyClass(r.classes[r.true_label])}` : "";
     p.append(h("div", { class: "row" },
       h("img", { class: "source-thumb", src: state.imageURL, alt: "Your image" }),
       h("div", {}, h("b", {}, `${TASK_TITLES[r.task]} image`),
-        h("div", { class: "small muted" }, r.trace
-          ? `Trained circuit (${r.classes.length === 2 ? "measures q0" : "measures all 6 qubits"}, ${r.model_used.label}) · prediction: ${prettyClass(r.classes[k])}${truth}`
-          : `Showing the 6-qubit CNOT demo circuit for this image (Classify is set to ${r.qubits} qubits · ${r.ring} ring; the Lab only animates the demo circuit)${truth}`)),
+        h("div", { class: "small muted" }, `Trained ${r.qubits}-qubit ${r.ring} ring circuit (${r.classes.length === 2 ? "measures q0" : `measures all ${r.qubits} qubits`}, ${r.model_used.label}), prediction: ${prettyClass(r.classes[k])}${truth}`)),
       h("div", { style: { flex: 1 } }),
       h("button", { class: "btn", onclick: () => { location.hash = "classify"; } }, "Change image")));
   } else if (state.labSource === "sliders") {
@@ -608,17 +627,10 @@ async function refreshLab(keepStep) {
 }
 
 async function loadImageTrace(keepStep) {
-  // the Lab animates the 6-qubit demo circuit; if Classify uses another circuit size, fetch the demo model's trace separately
-  const r = state.result, hw = state.hw;
-  const stale = (x) => !x || !x.trace || x.task !== r.task || x.noise !== hw.noise || x.shots !== hw.shots || x.readout !== hw.readout || x.p1 !== hw.p1 ||
-    x.model_used.kind !== (hw.model === "aware" && hw.noise > 0 ? "aware" : "ideal");
-  let rr = r.trace ? r : state.labResult;
-  if (stale(rr) || (rr !== r && rr.zsrc !== r.z6)) {
-    rr = await api.run(r.task, r.z6 || r.z, { ...hwParams(), qubits: 6, ring: "CNOT", mitigation: "none" }, r.true_label);
-    rr.zsrc = r.z6;
-    if (r.trace) state.result = rr; else state.labResult = rr;
-  }
-  lab.load(rr.trace, { noise: hw.noise, readout: hw.readout, kind: "model", classes: rr.classes, z: rr.z }, { keepStep });
+  // the trace comes with the Classify result, for whatever circuit Classify uses (6-12 qubits, CNOT or CZ ring)
+  const r = state.result;
+  if (!r || !r.trace) return;
+  lab.load(r.trace, { noise: state.hw.noise, readout: state.hw.readout, kind: "model", classes: r.classes, z: r.z }, { keepStep });
 }
 
 // ====================================================================== results
@@ -633,8 +645,8 @@ function renderResults() {
     const aucKey = t.binary ? "auc" : "macro_auc";
     const card = h("div", { class: "card" });
     card.append(h("div", { class: "card-head" },
-      h("h3", {}, `${TASK_TITLES[t.key]} · ${TASK_SUB[t.key]}`),
-      h("span", { class: "sub" }, `trained on ${fmtInt(t.sizes.train)} · validated on ${fmtInt(t.sizes.val)} · tested on ${fmtInt(t.sizes.test)} images`)));
+      h("h3", {}, `${TASK_TITLES[t.key]}, ${TASK_SUB[t.key]}`),
+      h("span", { class: "sub" }, `trained on ${fmtInt(t.sizes.train)}, validated on ${fmtInt(t.sizes.val)}, tested on ${fmtInt(t.sizes.test)} images`)));
     const tiles = h("div", { class: "tiles" });
     for (const [label, val, key] of [["Classical accuracy", mc.accuracy, "classical"], ["Quantum accuracy", mq.accuracy, "ideal"],
       [`Classical ${t.binary ? "AUC" : "macro-AUC"}`, mc[aucKey], "classical"], [`Quantum ${t.binary ? "AUC" : "macro-AUC"}`, mq[aucKey], "ideal"]]) {
@@ -660,58 +672,6 @@ function renderResults() {
   }
   renderScalingResults(body, state.meta.tasks);
   $("#results-intro").textContent = "Held-out test images. Breast models: best of 5 training seeds by validation loss. The notebooks report multi-seed averages with confidence intervals.";
-}
-
-// ====================================================================== learn
-function renderLearn() {
-  const body = $("#learn-body");
-  body.innerHTML = "";
-  const flow = [
-    ["01", "Image", "A breast ultrasound or a colour tissue patch."],
-    ["02", "ResNet18", "A frozen, pre-trained network turns the image into 512 numbers."],
-    ["03", "PCA → 6 features", "Scale, compress to the 6 most informative directions, scale again."],
-    ["04", "6-qubit circuit", "Encode → 2 trainable layers (RY, RZ, CNOT ring) → measure ⟨Z⟩.", true],
-    ["05", "Prediction", "A tiny readout turns ⟨Z⟩ into class probabilities."],
-  ];
-  body.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "The pipeline")),
-    h("div", { class: "flow" }, ...flow.map(([n, t, d, q]) => h("div", { class: `node ${q ? "q" : ""}` }, h("div", { class: "n" }, n), h("h4", {}, t), h("p", {}, d))))));
-
-  const mapSteps = [
-    "<b>Standardise the 512 features:</b> x̃ⱼ = (xⱼ − μⱼ) / σⱼ, using training-set means and standard deviations, so no ResNet feature dominates just because of its scale.",
-    "<b>PCA, 512 → 6:</b> find the 6 directions in feature space along which training images vary most (eigenvectors of the covariance matrix). Each image becomes 6 scores pₖ = vₖ · x̃: its position along those directions. The 6 scores are uncorrelated.",
-    "<b>Standardise again:</b> zₖ = pₖ / √λₖ, so every component has variance 1. Without this, PC1 (spread ≈ 8) would push tanh to its limit, and 65% of angles would end up near ±90°.",
-    "<b>Angle:</b> θₖ = (π/2)·tanh(zₖ), applied as RY(θₖ) on qubit k−1. An average image (z = 0) leaves the qubit at |0⟩. The range is limited to ±90°, because +180° and −180° would give the same state.",
-  ];
-  const varTbl = h("table", { class: "data-table" },
-    h("thead", {}, h("tr", {}, h("th", {}, "Variance kept"), ...["q0 ← PC1", "q1 ← PC2", "q2 ← PC3", "q3 ← PC4", "q4 ← PC5", "q5 ← PC6", "Total"].map((c) => h("th", {}, c)))),
-    h("tbody", {},
-      h("tr", {}, h("td", {}, "BreastMNIST"), ...["12.1%", "7.6%", "4.9%", "4.4%", "3.2%", "2.9%", "35.1%"].map((v) => h("td", {}, v))),
-      h("tr", {}, h("td", {}, "PathMNIST"), ...["18.3%", "6.7%", "4.5%", "4.0%", "3.2%", "2.5%", "39.3%"].map((v) => h("td", {}, v)))));
-  body.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "From 512 features to 6 qubit angles"),
-    h("span", { class: "sub" }, "1 PCA component = 1 qubit · fitted on training images only")),
-    h("ol", { class: "learn-steps" }, ...mapSteps.map((st) => h("li", { html: st }))),
-    h("div", { style: { overflowX: "auto", marginTop: "12px" } }, varTbl),
-    h("p", { class: "muted", style: { marginTop: "8px" } }, "Six components keep about a third of the information in the 512 features; the rest is dropped before the circuit sees the image. The classical MLP receives the same 6 numbers, so the comparison is fair. More qubits = more components kept (see Results → More qubits).")));
-
-  const steps = [
-    "<b>Start:</b> 6 qubits, all in |0⟩ (every Bloch arrow points up).",
-    "<b>Angle encoding:</b> feature zᵢ becomes the angle θᵢ = (π/2)·tanh(zᵢ), and RY(θᵢ) tilts qubit i. Big feature → big tilt.",
-    "<b>Trainable rotations:</b> each layer applies RY(w) and RZ(φ) to every qubit. These 24 angles are the weights that training learns.",
-    "<b>Entangling ring:</b> CNOT q0→q1→…→q5→q0 links neighbours so every feature can affect every qubit — like connections between neurons.",
-    "<b>Measure:</b> qubit 0 (binary task) or all 6 (9-class task) is read many times (shots); the average gives ⟨Z⟩ between −1 and +1.",
-    "<b>Readout:</b> binary: P(malignant) = σ(scale·⟨Z₀⟩ + bias). 9-class: the 6 ⟨Z⟩ values → linear layer → softmax.",
-    "<b>Noise:</b> on real hardware every gate can fail and measurements can be misread. Gate noise and readout error shrink ⟨Z⟩ toward 0 — the prediction drifts toward a coin flip. Noise-aware training learns weights that cope with it.",
-    "<b>Error mitigation:</b> readout-error mitigation undoes misreads using calibration circuits; zero-noise extrapolation runs the circuit at 1×, 3×, 5× noise and extrapolates back to 0. Both cost extra shots. Results → Error mitigation shows when they help.",
-  ];
-  body.append(h("div", { class: "grid grid-2" },
-    h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "Inside the circuit, step by step")),
-      h("ol", { class: "learn-steps" }, ...steps.map((st) => h("li", { html: st })))),
-    h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "Try it yourself")),
-      h("p", { class: "muted", style: { marginBottom: "12px" } }, "Each preset is a tiny circuit that shows one idea. Then open your own image in the lab to see the full classifier."),
-      h("div", { class: "preset-grid" }, ...PRESETS.map((pr) => h("button", { class: "preset", onclick: () => { location.hash = `lab?preset=${pr.id}`; } }, h("b", {}, pr.name), h("span", {}, pr.blurb)))))));
-
-  body.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "Key terms")),
-    h("div", { class: "glossary" }, ...Object.entries(TERMS).map(([k, v]) => h("div", { class: "gloss" }, h("h4", {}, k), h("p", {}, v))))));
 }
 
 boot();

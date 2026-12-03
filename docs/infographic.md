@@ -1,6 +1,6 @@
-# How We Trained a Quantum Classifier for Cancer Images
+sa# How We Trained a Quantum Classifier for Cancer Images
 
-**Hybrid quantum–classical machine learning · Quantum Computing course project, CADT (Year 4, Term 1)**
+**Hybrid quantum–classical machine learning, Quantum Computing course project, CADT (Year 4, Term 1)**
 
 > **Layout brief for the infographic:** one landscape A4 page (297 × 210 mm). It reads left to right as a 4-step pipeline: **① Data → ② Classical feature extraction → ③ Quantum circuit and training (the largest, central panel) → ④ Results.** A narrow title band runs across the top and a takeaways band across the bottom. Keep the text short and let numbers, arrows and a circuit diagram carry the story.
 
@@ -36,7 +36,7 @@ The official splits are used. The test set is never used during training.
 *Why compress?* With angle encoding, each qubit holds one number. 512 qubits are impossible to simulate, and far too many for today's chips.
 
 ```
-512 features ─► standardise ─► PCA (512 → 6) ─► standardise ─► z₀ … z₅ ─► θ = (π/2)·tanh(z) ─► one RY(θ) per qubit
+512 features ─► standardise ─► PCA (512 → 6) ─► standardise ─► z₀ … z₅ ─► θ = (π/2)*tanh(z) ─► one RY(θ) per qubit
 ```
 
 ---
@@ -45,7 +45,7 @@ The official splits are used. The test set is never used during training.
 
 ### Step 3a: Encoding (data → qubits)
 - All 6 qubits start in |0⟩ (the north pole of the Bloch sphere).
-- Each feature z becomes a rotation angle **θ = (π/2)·tanh(z)**, applied with an **RY(θ)** gate. An average image (z = 0) leaves the qubit at |0⟩. The angle stays within ±90°, so very large and very small values can never land on the same state.
+- Each feature z becomes a rotation angle **θ = (π/2)*tanh(z)**, applied with an **RY(θ)** gate. An average image (z = 0) leaves the qubit at |0⟩. The angle stays within ±90°, so very large and very small values can never land on the same state.
 - Each qubit's arrow tilts to its own angle and the qubit is now in **superposition**.
 
 ### Step 3b: Variational layers (the trainable part), repeated ×2
@@ -64,7 +64,7 @@ q5 ─RY(θ5)─┤RY RZ├─────────X─●─┤RY RZ├─  
 
 ### Step 3c: Measurement → prediction
 - Measure **⟨Z⟩ = P(0) − P(1)**, a value between −1 and +1, averaged over many runs (**shots**).
-- **Breast:** measure qubit 0. Then **sigmoid(scale · ⟨Z₀⟩ + bias)** gives the probability of malignant. **26 parameters** in total.
+- **Breast:** measure qubit 0. Then **sigmoid(scale, ⟨Z₀⟩ + bias)** gives the probability of malignant. **26 parameters** in total.
 - **PathMNIST:** measure all 6 qubits, then a small linear layer turns them into **9 class scores**. **87 parameters** in total.
 
 ### Step 3d: The training loop

@@ -28,6 +28,33 @@ def _vqc(e, n_qubits=N_DEMO):
     return m.eval()
 
 
+def readout_head(vqc, ez, binary):
+    """Classical post-processing of measured <Z> values (same as VQC.head), with the numbers the app explains."""
+    with torch.no_grad():
+        if binary:
+            scale, bias = float(vqc.scale), float(vqc.bias)
+            logit = scale * float(ez[0]) + bias
+            p = 1 / (1 + np.exp(-logit))
+            return {"type": "binary", "scale": round(scale, 4), "bias": round(bias, 4),
+                    "logit": round(logit, 4), "probs": [round(1 - float(p), 5), round(float(p), 5)]}
+        logits = vqc.readout(torch.tensor(ez, dtype=torch.float32)[None, :])[0]
+        return {"type": "linear", "logits": [round(float(v), 4) for v in logits],
+                "probs": [round(float(v), 5) for v in torch.softmax(logits, -1).numpy()]}
+
+
+def circuit_trace(vqc, angles, p, p1, ro, shots, binary):
+    """Step-by-step Circuit Lab trace of a trained VQC of any size / ring, with its readout."""
+    weights = vqc.weights.detach().numpy()
+    cols = model_columns(angles, weights, vqc.entangler)
+    trace = simulate(vqc.n, cols, p=p, p1=p1, readout=ro, shots=shots, seed=0)
+    meas = trace["measurement"]
+    ez_exact = [meas["meas_z"][q] for q in vqc.measured]
+    ez_used = [meas["est_z"][q] for q in vqc.measured] if meas["shots"] else ez_exact
+    trace.update({"columns": cols, "measured": vqc.measured, "ring": vqc.entangler,
+                  "readout": {**readout_head(vqc, ez_used, binary), "ez": ez_used, "ez_exact": ez_exact}})
+    return trace, ez_used
+
+
 class Task:
     def __init__(self, key, d, fx, art_dir):
         self.key, self.d, self.fx = key, d, fx
@@ -100,17 +127,7 @@ class Task:
         return [round(float(v), 5) for v in prob]
 
     def readout(self, vqc, ez):
-        """Classical post-processing of measured <Z> values (same as QuantumClassifier.forward)."""
-        with torch.no_grad():
-            if self.binary:
-                scale, bias = float(vqc.scale), float(vqc.bias)
-                logit = scale * float(ez[0]) + bias
-                p = 1 / (1 + np.exp(-logit))
-                return {"type": "binary", "scale": round(scale, 4), "bias": round(bias, 4),
-                        "logit": round(logit, 4), "probs": self._prob_list(p)}
-            logits = vqc.readout(torch.tensor(ez, dtype=torch.float32)[None, :])[0]
-            return {"type": "linear", "logits": [round(float(v), 4) for v in logits],
-                    "probs": self._prob_list(torch.softmax(logits, -1).numpy())}
+        return readout_head(vqc, ez, self.binary)
 
     def pick_model(self, kind, noise):
         if kind == "aware" and self.aware and noise > 0:
@@ -144,15 +161,7 @@ class Task:
         vqc, used = self.pick_model(model, p)
 
         angles = (np.pi / 2) * np.tanh(z[0])
-        weights = vqc.weights.detach().numpy()
-        cols = model_columns(angles, weights, vqc.entangler)
-        trace = simulate(weights.shape[1], cols, p=p, p1=p1, readout=ro, shots=shots, seed=0)
-        meas = trace["measurement"]
-        measured = vqc.measured
-        ez_exact = [meas["meas_z"][q] for q in measured]
-        ez_used = [meas["est_z"][q] for q in measured] if shots else ez_exact
-        trace.update({"columns": cols, "measured": measured,
-                      "readout": {**self.readout(vqc, ez_used), "ez": ez_used, "ez_exact": ez_exact}})
+        trace, ez_used = circuit_trace(vqc, angles, p, p1, ro, shots, self.binary)
 
         set_seed(0)
         classical = predict_proba(self.mlp, z)[0]
@@ -253,7 +262,7 @@ class Scaling:
 
     def full_run(self, task, x, n, ring, noise_pct=0.0, shots=1000, p1_pct=None, readout_pct=0.0, true_label=None,
                  mitigation="none"):
-        """Same response shape as Task.run, for the n-qubit model with a CNOT or CZ ring (no circuit trace)."""
+        """Same response shape as Task.run (with the step-by-step circuit trace), for the n-qubit model with a CNOT or CZ ring."""
         m = self.models[n]
         v = m["vqc"][ring]
         z = m["pipeline"](np.asarray(x, dtype=np.float32).reshape(1, -1))
@@ -263,8 +272,11 @@ class Scaling:
         set_seed(0)
         classical = self._probs(predict_proba(m["mlp"], z)[0])
         ideal = self._probs(predict_proba(v, z)[0])
-        set_seed(n)
-        noisy = self._probs(self._noisy_prob(v, z, p, p1, ro, shots)[0])
+        # the noisy prediction is read from the same PennyLane run the Circuit Lab animates (as in Task.run)
+        angles = (np.pi / 2) * np.tanh(z[0])
+        used_shots = self.shots_for(n, p, p1, ro, shots)
+        trace, _ = circuit_trace(v, angles, p, p1, ro, used_shots, self.binary)
+        noisy = trace["readout"]["probs"]
         focus = 1 if self.binary else int(np.argmax(ideal))
         sweep_shots = self.AER_SWEEP_SHOTS if v.n > 8 else 0
         curve = []
@@ -276,20 +288,19 @@ class Scaling:
         if mitigation != "none":
             mit = self._mitigated(v, z, p, p1, ro, shots, mitigation)
             predictions["mitigated"] = mit.pop("probs")
-        angles = (np.pi / 2) * np.tanh(z[0])
         return {
             "task": task.key, "classes": task.classes, "true_label": true_label, "qubits": n, "ring": ring,
             "z": [round(float(a), 4) for a in z[0]], "angles": [round(float(a), 4) for a in angles],
             "noise": float(noise_pct), "p1": p1_pct, "readout": float(readout_pct), "shots": shots,
             "model_used": {"kind": "ideal", "train_p": 0.0,
-                           "label": f"{n}-qubit {ring} ring, trained on an ideal simulator · runs on "
+                           "label": f"{n}-qubit {ring} ring, trained on an ideal simulator, runs on "
                                     + device_name(n, p, p1, ro)},
             "simulator": device_name(n, p, p1, ro), "shots_used": self.shots_for(n, p, p1, ro, shots),
             "params": {"classical": m["params"]["mlp"], "quantum": m["params"][ring]},
             "predictions": predictions,
             "sweep": {"levels": self.SWEEP, "focus": focus, "quantum": curve, "classical": classical[focus]},
             "mitigation": mit,             # readout / zero-noise-extrapolation mitigation, qcancer/error_mitigation.py
-            "trace": None,
+            "trace": trace,
         }
 
     def run(self, x, noise_pct=0.0, shots=1000, p1_pct=None, readout_pct=0.0):

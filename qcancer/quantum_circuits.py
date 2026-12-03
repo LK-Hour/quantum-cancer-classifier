@@ -26,7 +26,7 @@ import torch
 import torch.nn as nn
 
 N_LAYERS = 2
-ONE_QUBIT_GATES = ["RY", "RZ", "RX", "Hadamard", "PauliX"]
+ONE_QUBIT_GATES = ["RY", "RZ", "RX", "Hadamard", "PauliX"]     # PennyLane class names, for the noise model
 TWO_QUBIT_GATES = ["CNOT", "CZ"]
 EXACT_NOISE_MAX_QUBITS = 8          # default.mixed stores 4^n numbers per image; above this, use Qiskit Aer
 LIGHTNING_MIN_QUBITS = 10           # lightning.qubit is faster than default.qubit from here on
@@ -55,16 +55,70 @@ def variational_circuit(angles, weights, entangler="CNOT", fold=1, readout=0.0, 
 
 
 def _gates(angles, weights, entangler):
+    for column in classifier_columns(angles, weights, entangler):
+        apply_column(column)
+
+
+# ---------------------------------------------------------------- reusable circuit blocks ---------
+# Every circuit in the project (any number of qubits, CNOT or CZ ring) is assembled from these blocks.
+# A column is {"kind", "label", "layer", "gates": [{"g": name, "q": [wires], "theta": angle or None, "role"}]}:
+# the same description is queued on a PennyLane device (apply_column) and drawn by the web app's Circuit Lab.
+GATES = {"RY": qml.RY, "RZ": qml.RZ, "RX": qml.RX, "H": qml.Hadamard, "X": qml.PauliX, "CNOT": qml.CNOT, "CZ": qml.CZ}
+ROTATIONS = {"RY", "RZ", "RX"}
+ENTANGLERS = ("CNOT", "CZ")
+
+
+def ring_pairs(n):
+    """(control, target) of a ring on n qubits: q -> q+1 mod n (no ring on a single qubit, one link for two)."""
+    return [(c, (c + 1) % n) for c in range(n if n > 2 else n - 1)]
+
+
+def encoding_block(angles, n):
+    """Angle encoding: RY(angle_q) on every qubit q. angles may be a batch (..., n)."""
+    return [{"kind": "encode", "label": "Encode features", "layer": 0,
+             "gates": [{"g": "RY", "q": [q], "theta": angles[..., q], "role": "data"} for q in range(n)]}]
+
+
+def rotation_block(layer_weights, layer, gate, k):
+    """One trainable rotation column: `gate`(layer_weights[q, k]) on every qubit."""
+    return [{"kind": "rotate", "label": f"Layer {layer}: trainable {gate}", "layer": layer,
+             "gates": [{"g": gate, "q": [q], "theta": layer_weights[q, k], "role": "weight"}
+                       for q in range(layer_weights.shape[0])]}]
+
+
+def entangling_ring(n, entangler, layer):
+    """The entangling ring, one two-qubit gate per column (so the Circuit Lab can animate each link)."""
+    if entangler not in ENTANGLERS:
+        raise ValueError(f"entangler must be one of {ENTANGLERS}")
+    arrow = "→" if entangler == "CNOT" else "–"
+    return [{"kind": "entangle", "label": f"Layer {layer}: {entangler} q{c}{arrow}q{t}", "layer": layer,
+             "gates": [{"g": entangler, "q": [c, t]}]} for c, t in ring_pairs(n)]
+
+
+def variational_layer(layer_weights, layer, entangler):
+    """One trainable layer: RY on every qubit, RZ on every qubit, then the CNOT / CZ ring."""
+    n = layer_weights.shape[0]
+    return (rotation_block(layer_weights, layer, "RY", 0) + rotation_block(layer_weights, layer, "RZ", 1)
+            + entangling_ring(n, entangler, layer))
+
+
+def classifier_columns(angles, weights, entangler="CNOT"):
+    """The whole classifier for any qubit count n = weights.shape[1] and any number of layers = weights.shape[0]."""
     n = weights.shape[1]
-    ring = qml.CNOT if entangler == "CNOT" else qml.CZ
-    for q in range(n):
-        qml.RY(angles[..., q], wires=q)
+    cols = encoding_block(angles, n)
     for layer in range(weights.shape[0]):
-        for q in range(n):
-            qml.RY(weights[layer, q, 0], wires=q)
-            qml.RZ(weights[layer, q, 1], wires=q)
-        for c in range(n):
-            ring(wires=[c, (c + 1) % n])
+        cols += variational_layer(weights[layer], layer + 1, entangler)
+    return cols
+
+
+def apply_column(column):
+    """Queue one column's gates on the active PennyLane circuit."""
+    for g in column["gates"]:
+        op = GATES[g["g"]]
+        if g["g"] in ROTATIONS:
+            op(g["theta"], wires=g["q"][0])
+        else:
+            op(wires=g["q"])
 
 
 # ---------------------------------------------------------------- noise models --------------------

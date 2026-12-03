@@ -147,7 +147,7 @@ def draw(n, kind):
     for i, (key, title, a, b) in enumerate(stages):
         tint, tcol = STAGE[key][1], STAGE[key][2]
         rbox(ax, (a + b) / 2, (top + bot) / 2, b - a + 0.3, top - bot, tint, r=0.25, z=0)
-        ax.text((a + b) / 2, top + 0.52, f"{i + 1} · {title[0]}", ha="center", va="bottom", fontsize=fs,
+        ax.text((a + b) / 2, top + 0.52, f"{i + 1}, {title[0]}", ha="center", va="bottom", fontsize=fs,
                 color=tcol, fontweight="bold")
         ax.text((a + b) / 2, top + 0.2, title[1], ha="center", va="bottom", fontsize=fs - 1.5, color=tcol)
 
@@ -157,7 +157,7 @@ def draw(n, kind):
         ax.text(-0.62, y(q), r"$|0\rangle$", ha="right", va="center", fontsize=fs, color=MUTED)
         ax.text(x_label, y(q) + 0.12, f"q{q}", ha="left", va="center", fontsize=fs + 0.5, color=INK,
                 fontweight="bold")
-        ax.text(x_label, y(q) - 0.2, rf"$z_{{{q}}}$ · PC{q + 1}", ha="left", va="center", fontsize=fs - 2,
+        ax.text(x_label, y(q) - 0.2, rf"$z_{{{q}}}$, PC{q + 1}", ha="left", va="center", fontsize=fs - 2,
                 color=FAINT)
 
     # ---- gates
@@ -178,10 +178,10 @@ def draw(n, kind):
 
     # ---- title, subtitle, footer
     p2, p9 = 2 * N_LAYERS * n + 2, 2 * N_LAYERS * n + 9 * n + 9
-    fig.text(0.012, 0.985, f"{n}-qubit variational quantum classifier  ·  {kind} ring", ha="left", va="top",
+    fig.text(0.012, 0.985, f"{n}-qubit variational quantum classifier ,  {kind} ring", ha="left", va="top",
              fontsize=fs + 6, color=INK, fontweight="bold")
-    fig.text(0.012, 0.985 - 0.3 / fig_h, f"{N_LAYERS} layers   ·   {N_LAYERS * n} {kind} gates   ·   "
-             f"{2 * N_LAYERS * n} trainable rotation angles   ·   {p2} parameters (breast, 2 classes)   ·   "
+    fig.text(0.012, 0.985 - 0.3 / fig_h, f"{N_LAYERS} layers  ,   {N_LAYERS * n} {kind} gates  ,   "
+             f"{2 * N_LAYERS * n} trainable rotation angles  ,   {p2} parameters (breast, 2 classes)  ,   "
              f"{p9} parameters (PathMNIST, 9 classes)", ha="left", va="top", fontsize=fs, color=MUTED)
     foot_y = y(n - 1) - 1.05
     ax.text(x_label, foot_y, r"$\theta_i = \frac{\pi}{2}\,\tanh(z_i)$", ha="left", va="center", fontsize=fs + 1,

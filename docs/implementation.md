@@ -50,13 +50,13 @@ Both datasets come from **MedMNIST v2** (`medmnist` 3.0.2) and use the **officia
 ## 3. Classical front end
 
 ### 3.1 Feature extraction: transfer learning
-`qcancer/core.py · FeatureExtractor`
+`qcancer/core.py, FeatureExtractor`
 - **ResNet18** pretrained on ImageNet (`ResNet18_Weights.DEFAULT`), **frozen** (eval mode, no gradient). The final fully connected layer is removed, so the output is the **512-dimensional** pooled feature vector.
 - Grayscale images are copied into 3 channels. Every image is resized to 224 × 224 and normalised with ImageNet mean and standard deviation.
 - Runs on the GPU in batches of 64.
 
 ### 3.2 Dimensionality reduction
-`qcancer/core.py · FeaturePipeline`
+`qcancer/core.py, FeaturePipeline`
 1. `StandardScaler` on the 512 features
 2. `PCA(n_components=6)`, one component per qubit
 3. `StandardScaler` on the 6 components, so each has unit variance
@@ -89,7 +89,7 @@ The second scaler matters. The raw PCA scores have standard deviations between 3
 
 ## 4. Quantum model: variational quantum classifier (VQC)
 
-`qcancer/quantum_circuits.py · VQC` (6 qubits by default, `N_LAYERS = 2`; the same class builds the 8–12 qubit models).
+`qcancer/quantum_circuits.py, VQC` (6 qubits by default, `N_LAYERS = 2`; the same class builds the 8–12 qubit models).
 
 ### 4.1 Angle encoding
 Each of the 6 features zᵢ is mapped to a rotation on qubit i:
@@ -108,11 +108,11 @@ A **CZ ring** variant is also implemented (`entangler="CZ"`). It was introduced 
 General parameter count with n qubits and L layers: 2Ln + 2 (binary) or 2Ln + 9n + 9 (9 classes), implemented in `quantum_circuits.vqc_params`.
 
 ### 4.3 Measurement and readout
-- **Binary (BreastMNIST):** measure ⟨Z₀⟩ on qubit 0. The output logit is `scale · ⟨Z₀⟩ + bias`, with trainable scale (initial value 2.0) and bias, and the probability is the sigmoid of that logit. **26 parameters** in total.
+- **Binary (BreastMNIST):** measure ⟨Z₀⟩ on qubit 0. The output logit is `scale, ⟨Z₀⟩ + bias`, with trainable scale (initial value 2.0) and bias, and the probability is the sigmoid of that logit. **26 parameters** in total.
 - **Multi-class (PathMNIST):** measure ⟨Zᵢ⟩ on all 6 qubits, then `Linear(6 → 9)`, then softmax. **87 parameters** in total (24 + 63).
 
 ### 4.4 Simulation with PennyLane
-Every quantum model is a **PennyLane QNode** (`qcancer/quantum_circuits.py · VQC`, a PyTorch `nn.Module` around the QNode, `interface="torch"`), so PyTorch's Adam trains the circuit weights and the classical readout together. The gates are the ones in §4.1–4.2 (`qml.RY`, `qml.RZ`, `qml.CNOT` or `qml.CZ`); the measurements are `qml.expval(qml.PauliZ(q))`, or `qml.probs` on noisy devices. A whole batch of images runs as one broadcast circuit call. `VQC.draw()` prints the circuit with `qml.draw`.
+Every quantum model is a **PennyLane QNode** (`qcancer/quantum_circuits.py, VQC`, a PyTorch `nn.Module` around the QNode, `interface="torch"`), so PyTorch's Adam trains the circuit weights and the classical readout together. The gates are the ones in §4.1–4.2 (`qml.RY`, `qml.RZ`, `qml.CNOT` or `qml.CZ`); the measurements are `qml.expval(qml.PauliZ(q))`, or `qml.probs` on noisy devices. A whole batch of images runs as one broadcast circuit call. `VQC.draw()` prints the circuit with `qml.draw`.
 
 Which PennyLane device runs a circuit depends on the number of qubits and the noise (`device_name`):
 
@@ -139,7 +139,7 @@ A statevector has 2ⁿ amplitudes and a density matrix 4ⁿ (268 million at 14 q
 
 | Noise source | Implementation | Parameter |
 |---|---|---|
-| Two-qubit gate error | `qml.DepolarizingChannel(p)` on **both** qubits after each CNOT/CZ: ρ → (1 − 4p/3)ρ + (4p/3)·(I/2 ⊗ Tr_q ρ). Attached to the device with `qml.add_noise` and a `qml.NoiseModel`, so the circuit code itself is noise-free | `p` (reported as "gate error") |
+| Two-qubit gate error | `qml.DepolarizingChannel(p)` on **both** qubits after each CNOT/CZ: ρ → (1 − 4p/3)ρ + (4p/3)*(I/2 ⊗ Tr_q ρ). Attached to the device with `qml.add_noise` and a `qml.NoiseModel`, so the circuit code itself is noise-free | `p` (reported as "gate error") |
 | One-qubit gate error | `qml.DepolarizingChannel(p1)` after each one-qubit gate, including encoding | `p1`, default `p/10` (typical hardware ratio) |
 | Readout error | `qml.BitFlip(r)` on each measured qubit just before measurement (Qiskit Aer: a `ReadoutError`). In expectation this scales ⟨Z⟩ by (1 − 2r). | `readout` |
 | Shot noise | PennyLane samples N shots (`qml.set_shots`): ⟨Z⟩̂ = (n₀ − n₁) / N from the counts of 0 and 1 outcomes | `shots` (0 or None = exact) |
@@ -181,7 +181,7 @@ error correction (QEC): a 6-qubit circuit has no room for logical qubits.
   The noisy observables are cached per (model, noise, fold), so after the first request a mitigated prediction
   takes about 0.5 s.
 - **Web app.** The hardware panel has an *Error mitigation* switch (None / Readout / ZNE / Both). It adds a fourth
-  "Quantum · mitigated" card, a mitigated curve on the noise sweep, and a panel that shows the calibration, the
+  "Quantum, mitigated" card, a mitigated curve on the noise sweep, and a panel that shows the calibration, the
   measured ⟨Z⟩ at each noise scale and the extrapolation plot. The 6-qubit CNOT demo model also gets the mitigated
   curve. The 6–12 qubit scaling models support the same switch (card and panel) but not the curve. Their circuits are
   sampled (`default.mixed` with shots up to 8 qubits, Qiskit Aer from 10), and a request took 2–7 s on the laptop.
@@ -197,14 +197,14 @@ error correction (QEC): a 6-qubit circuit has no room for logical qubits.
 
 ## 6. Classical baseline
 
-`qcancer/core.py · MLP`: a small fully connected network on the same 6 features, sized to match the VQC's parameter count.
+`qcancer/core.py, MLP`: a small fully connected network on the same 6 features, sized to match the VQC's parameter count.
 
 | Task | Architecture | Parameters | VQC parameters |
 |---|---|---|---|
 | BreastMNIST | 6 → 3 → 1 | 25 | 26 |
 | PathMNIST | 6 → 5 → 9 | 89 | 87 |
 
-In the scaling study the hidden width h is chosen for each n by `matched_mlp_hidden`: the one-hidden-layer MLP whose parameter count n·h + h + h·k + k is closest to the VQC's (for example 12 → 7 → 9 = 163 parameters, against 165).
+In the scaling study the hidden width h is chosen for each n by `matched_mlp_hidden`: the one-hidden-layer MLP whose parameter count n*h + h + h*k + k is closest to the VQC's (for example 12 → 7 → 9 = 163 parameters, against 165).
 
 Further baselines (notebook and `scripts/train_scaling_6to12_qubit_models.py`): **logistic regression** on the same n features (class-balanced for BreastMNIST), the **majority class** (notebook Part A), and **logistic regression on all 512 features** (notebook Part B). The last one shows how much accuracy the compression to 6 numbers costs.
 
@@ -212,7 +212,7 @@ Further baselines (notebook and `scripts/train_scaling_6to12_qubit_models.py`): 
 
 ## 7. Training
 
-`qcancer/core.py · train_model`, driven by `scripts/train_main_6qubit_models.py` (the loop is plain PyTorch; only the forward pass of the quantum model is a PennyLane QNode).
+`qcancer/core.py, train_model`, driven by `scripts/train_main_6qubit_models.py` (the loop is plain PyTorch; only the forward pass of the quantum model is a PennyLane QNode).
 
 | Setting | BreastMNIST | PathMNIST |
 |---|---|---|
@@ -269,14 +269,15 @@ On an AMD Ryzen 7 4800H (8 cores, 16 threads), 16 GB RAM, with 2–5 worker proc
 ## 8. Step-by-step simulator for visualisation (`qcancer/circuit_lab_simulator.py`)
 
 `qcancer/circuit_lab_simulator.py` runs the circuit one column of gates at a time and records a snapshot after each step. It is used only by the **Circuit Lab** page:
-- the full 6-qubit density matrix (64 × 64), stored as a tensor
 - the **Bloch vector** of each qubit, from its reduced density matrix
 - the **von Neumann entropy** of each qubit, which measures entanglement with the rest
 - the pairwise **mutual information** between qubits, shown as the entanglement web
 - the basis-state probabilities (histogram) and the register **purity**
 - the measurement: sampled shots, readout bit flips, and estimated ⟨Z⟩
 
-Supported gates are RY, RZ, RX, H, X, CNOT and CZ, on up to 6 qubits. The simulation is PennyLane's: one `default.mixed` circuit with a `qml.Snapshot` after every column, and `qml.math.reduce_dm`, `vn_entropy`, `mutual_info` and `purity` applied to each snapshot. It uses the same noise model as the trained models.
+Supported gates are RY, RZ, RX, H, X, CNOT and CZ, on up to 12 qubits. The classifier's columns come from the same reusable blocks the trained model is built from (`encoding_block`, `rotation_block`, `entangling_ring`, `variational_layer`, `classifier_columns` in `qcancer/quantum_circuits.py`), so any qubit count and either ring is drawn and simulated without circuit-specific code; the Lab animates the circuit chosen on the Classify page.
+
+The simulation is PennyLane's: one circuit with a `qml.Snapshot` after every column, then `qml.math` functions on the one- and two-qubit reduced states of each snapshot. Without gate noise it runs on `default.qubit` (state vector, any size). With gate noise it runs on `default.mixed` up to 8 qubits; at 10–12 qubits an exact noisy run would need 4ⁿ numbers per step (about 13 s at 10 qubits and 3.5 min at 12 on our CPU), so the steps are shown noise-free and the measurement shots are sampled with gate noise on `qiskit.aer`. It uses the same noise model as the trained models.
 
 ---
 
@@ -303,7 +304,6 @@ Supported gates are RY, RZ, RX, H, X, CNOT and CZ, on up to 6 qubits. The simula
 | **Classify** | Image gallery with true labels, a class filter and shuffle; upload; hardware panel (device profile, gate error, readout error, shots, trained-ideal vs noise-aware model); predictions of classical, quantum-ideal and quantum-noisy models with ✓/✗ and a running score; per-image accuracy-vs-noise sweep; feature table (z → θ). **Circuit size** selector (6–12 qubits, CNOT or CZ ring, needs `scripts/train_scaling_6to12_qubit_models.py`) and a "same image, more qubits" table |
 | **Circuit Lab** | Animated step-by-step circuit with play/step controls; draggable **Bloch spheres** (canvas); probability histogram; **entanglement web** (SVG); plain-language explanation of each step; shot-by-shot measurement panel with readout flips and the readout equation. Sources: your image, feature sliders, or 7 teaching presets (superposition, phase & interference, CNOT with control 0, CNOT with control 1, Bell pair, GHZ state, mini classifier). Links such as `/#lab?preset=bell&step=2` open a given step. It animates the 6-qubit CNOT demo model |
 | **Results** | Test metrics; device-profile bars against the ideal reference; accuracy/AUC vs gate error (trained ideal vs noise-aware); noise × shots heatmap; **More qubits**: accuracy vs qubit count, cost, noise vs qubit count, and why the CNOT and CZ rings differ |
-| **Learn** | The pipeline in five steps; **how 512 features become 6 qubit angles** (standardise → PCA → standardise → angle, with the variance table); the circuit step by step; teaching presets; glossary |
 
 The design is minimal (Public Sans font, light/dark themes, a colour-blind-checked chart palette), uses no front-end libraries, and is responsive.
 

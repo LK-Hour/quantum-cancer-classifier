@@ -1,7 +1,7 @@
 // Quantum circuit diagram (SVG) with a moving playhead.
 import { s, css, deg, qColor } from "./util.js";
 
-const COL_W = 60, LEFT = 74, TOP = 40, ROW_H = 52, RIGHT = 28;
+const COL_W = 60, LEFT = 86, TOP = 40, ROW_H = 52, RIGHT = 28;
 const GATE_COLOR = { RY: "--g-ry", RZ: "--g-rz", H: "--g-h", X: "--g-x" };
 
 export function gateText(g) {

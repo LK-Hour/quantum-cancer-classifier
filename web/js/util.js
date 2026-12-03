@@ -97,3 +97,36 @@ export function fitCanvas(canvas) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, w: r.width, h: r.height };
 }
+
+// ---------------------------------------------------------------- locked controls
+// A control that is not available right now stays visible and explains why (hover, keyboard focus or click)
+// instead of being silently disabled. lock(el, null) unlocks it.
+export function lock(el, reason) {
+  if (!el) return;
+  el.disabled = false;
+  el.classList.toggle("locked", !!reason);
+  if (reason) { el.setAttribute("aria-disabled", "true"); el.dataset.lockReason = reason; }
+  else { el.removeAttribute("aria-disabled"); delete el.dataset.lockReason; }
+}
+
+function lockTip(el, x, y) {
+  const [title, ...rest] = el.dataset.lockReason.split("\n");
+  showTip(x, y, `<div class="tt-title">${title}</div>${rest.join("<br>")}`);
+}
+const lockedAt = (target) => target instanceof Element ? target.closest(".locked[data-lock-reason]") : null;
+document.addEventListener("click", (e) => {
+  const el = lockedAt(e.target);
+  if (!el) return;
+  e.preventDefault(); e.stopPropagation();          // capture phase: the control's own handler never runs
+  lockTip(el, e.clientX, e.clientY);
+}, true);
+document.addEventListener("mousemove", (e) => {
+  const el = lockedAt(e.target);
+  if (el) { lockTip(el, e.clientX, e.clientY); document.body.dataset.lockTip = "1"; }
+  else if (document.body.dataset.lockTip) { delete document.body.dataset.lockTip; hideTip(); }
+});
+document.addEventListener("focusin", (e) => {
+  const el = lockedAt(e.target);
+  if (el) { const r = el.getBoundingClientRect(); lockTip(el, r.left, r.bottom); }
+});
+document.addEventListener("focusout", (e) => { if (lockedAt(e.target)) hideTip(); });

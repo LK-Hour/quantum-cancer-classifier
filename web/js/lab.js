@@ -67,7 +67,7 @@ export class Lab {
     this.spheres.forEach((s) => s.destroy());
     const grid = $("#blochs");
     grid.innerHTML = "";
-    grid.className = `bloch-grid n${n}`;
+    grid.className = `bloch-grid n${n}${n > 6 ? " many" : ""}`;
     this.cards = [];
     this.spheres = [...Array(n).keys()].map((q) => {
       const canvas = h("canvas", { "aria-label": `Bloch sphere of qubit ${q}` });
@@ -197,7 +197,7 @@ export class Lab {
     this.$scrub.style.setProperty("--fill", `${(this.step / (this.C + 1)) * 100}%`);
     const col = this.step > 0 && this.step <= this.C ? this.trace.columns[this.step - 1] : null;
     const name = this.step === 0 ? "Initial state" : this.step === this.C + 1 ? "Measurement" : col.label || col.gates.map((g) => g.g).join(" ");
-    $("#t-label").innerHTML = `Step <b>${this.step}</b> / ${this.C + 1} · ${name}`;
+    $("#t-label").innerHTML = `Step <b>${this.step}</b> / ${this.C + 1}: ${name}`;
     this._explain();
     this._measure(this.step === this.C + 1 && fromNav);
   }
@@ -303,13 +303,13 @@ export class Lab {
       el.append(h("div", { class: "equation" },
         h("div", { class: "small muted" }, "Readout: one measured number → probability"),
         h("div", { class: "eq", html: `⟨Z₀⟩ = <em>${zs[0].toFixed(3)}</em> <span class="muted">(${src}; exact ${ro.ez_exact[0].toFixed(3)})</span>` }),
-        h("div", { class: "eq", html: `logit = scale·⟨Z₀⟩ + bias = ${ro.scale.toFixed(2)} × ${zs[0].toFixed(3)} ${ro.bias >= 0 ? "+" : "−"} ${Math.abs(ro.bias).toFixed(2)} = <em>${ro.logit.toFixed(3)}</em>` }),
+        h("div", { class: "eq", html: `logit = scale*⟨Z₀⟩ + bias = ${ro.scale.toFixed(2)} × ${zs[0].toFixed(3)} ${ro.bias >= 0 ? "+" : "−"} ${Math.abs(ro.bias).toFixed(2)} = <em>${ro.logit.toFixed(3)}</em>` }),
         h("div", { class: "eq", html: `P(${ctx.classes[1]}) = σ(logit) = <em>${pct(ro.probs[1])}</em>` }),
         h("div", { class: "result" }, `→ ${prettyClass(pred)}`)));
     } else {
       const top = ro.probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
       el.append(h("div", { class: "equation" },
-        h("div", { class: "small muted" }, `Readout: 6 measured numbers → linear layer (6→${ro.probs.length}) → softmax`),
+        h("div", { class: "small muted" }, `Readout: ${zs.length} measured numbers → linear layer (${zs.length}→${ro.probs.length}) → softmax`),
         h("div", { class: "eq", html: `⟨Z⟩ = [${zs.map((v) => v.toFixed(2)).join(", ")}] <span class="muted">(${src})</span>` }),
         ...top.map(([p, i]) => h("div", { class: "eq", html: `${prettyClass(ctx.classes[i])}: <em>${pct(p)}</em>` })),
         h("div", { class: "result" }, `→ ${prettyClass(ctx.classes[top[0][1]])}`)));

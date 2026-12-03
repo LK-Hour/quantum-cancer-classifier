@@ -31,7 +31,7 @@ export function renderMitigationDetail(el, r, state = {}) {
       (the second includes the X gate's own error). Each measured ⟨Z⟩ is corrected by inverting this 2×2 confusion matrix.`);
   }
   if (zne) {
-    steps.push(`<b>Fold:</b> run the circuit at noise scale λ = 1, 3, 5 (every gate G → G·G†·G → G·G†·G·G†·G: same result, 3× / 5× the gate noise).`);
+    steps.push(`<b>Fold:</b> run the circuit at noise scale λ = 1, 3, 5 (every gate G → GG†G → GG†GG†G: same result, 3× / 5× the gate noise).`);
     steps.push(`<b>Extrapolate:</b> fit a parabola through the three ⟨Z⟩ values and read it at λ = 0 (Richardson weights ${m.weights.map((w) => (w >= 0 ? "+" : "−") + Math.abs(w)).join(", ")}).`);
   }
   el.append(h("ol", { class: "mit-steps" }, ...steps.map((t) => h("li", { html: t }))));
@@ -160,10 +160,10 @@ export function renderMitigationStudy(card, t, devices) {
     const box = h("div"), lg = h("div", { class: "legend small" });
     const pick = (x, sh, m) => rows.find((r) => r[xKey] === x && r.shots === sh && r.method === m);
     const series = [
-      { name: "No mitigation · exact", short: "none · exact", color: css("--s2"), values: grid.map((x) => pick(x, 0, "none").ez_err) },
-      { name: `${method === "zne" ? "ZNE" : "Readout mitigation"} · exact`, short: `${method.toUpperCase()} · exact`, color, values: grid.map((x) => pick(x, 0, method).ez_err) },
-      { name: "No mitigation · 1,000 shots", short: "none · 1k", color: css("--s2"), dash: true, values: grid.map((x) => pick(x, 1000, "none").ez_err) },
-      { name: `${method === "zne" ? "ZNE" : "Readout mitigation"} · 1,000 shots`, short: `${method.toUpperCase()} · 1k`, color, dash: true, values: grid.map((x) => pick(x, 1000, method).ez_err) },
+      { name: "No mitigation, exact", short: "none, exact", color: css("--s2"), values: grid.map((x) => pick(x, 0, "none").ez_err) },
+      { name: `${method === "zne" ? "ZNE" : "Readout mitigation"}, exact`, short: `${method.toUpperCase()}, exact`, color, values: grid.map((x) => pick(x, 0, method).ez_err) },
+      { name: "No mitigation, 1,000 shots", short: "none, 1k", color: css("--s2"), dash: true, values: grid.map((x) => pick(x, 1000, "none").ez_err) },
+      { name: `${method === "zne" ? "ZNE" : "Readout mitigation"}, 1,000 shots`, short: `${method.toUpperCase()}, 1k`, color, dash: true, values: grid.map((x) => pick(x, 1000, method).ez_err) },
     ];
     const max = Math.max(...series.flatMap((x) => x.values));
     legend(lg, series);

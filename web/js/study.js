@@ -32,7 +32,7 @@ export function renderStudy(card, t, devices) {
     for (const r of devRows) {
       const v = r.ideal_1000[key];
       const row = h("div", { class: "brow" },
-        h("div", { class: "bname" }, r.dev.name, h("small", {}, r.dev.p2 ? `${r.dev.tech} · 2q ${errPct(r.dev.p2)} · readout ${errPct(r.dev.readout)}` : "exact reference, no noise")),
+        h("div", { class: "bname" }, r.dev.name, h("small", {}, r.dev.p2 ? `${r.dev.tech}, 2q ${errPct(r.dev.p2)}, readout ${errPct(r.dev.readout)}` : "exact reference, no noise")),
         h("div", { class: "btrack" },
           h("div", { class: "bfill", style: { width: `${((v - lo) / span) * 100}%`, "--series": css(r.id === "ideal" ? "--s1" : "--s2") } }),
           h("div", { class: "bref", style: { left: `${((refV - lo) / span) * 100}%` } })),
@@ -90,9 +90,9 @@ export function renderStudy(card, t, devices) {
       return pick("aware", p, 1000, tp)[key];
     });
     const series = [
-      { name: "Trained ideal · exact", short: "ideal · exact", color: css("--s1"), values: st.noise_grid.map((p) => pick("ideal", p, 0)[key]) },
-      { name: "Trained ideal · 1,000 shots", short: "ideal · 1k shots", color: css("--s2"), values: st.noise_grid.map((p) => pick("ideal", p, 1000)[key]) },
-      { name: "Noise-aware (closest level) · 1,000 shots", short: "noise-aware", color: css("--s3"), values: matched },
+      { name: "Trained ideal, exact", short: "ideal, exact", color: css("--s1"), values: st.noise_grid.map((p) => pick("ideal", p, 0)[key]) },
+      { name: "Trained ideal, 1,000 shots", short: "ideal, 1k shots", color: css("--s2"), values: st.noise_grid.map((p) => pick("ideal", p, 1000)[key]) },
+      { name: "Noise-aware (closest level), 1,000 shots", short: "noise-aware", color: css("--s3"), values: matched },
     ];
     legend(lg, series);
     lineChart(lineBox, {
@@ -125,7 +125,7 @@ export function renderStudy(card, t, devices) {
       const g = pick("ideal", p, s);
       const k = Math.round(((g.accuracy - lo) / Math.max(hi - lo, 1e-9)) * (RAMP.length - 1));
       const td = h("td", { style: { background: RAMP[k], color: k >= 7 ? "#fff" : "#0b1a2e" } }, pct(g.accuracy, 1));
-      attachTip(td, `<div class="tt-title">${errPct(p)} gate error · ${s ? fmtInt(s) + " shots" : "exact"}</div>
+      attachTip(td, `<div class="tt-title">${errPct(p)} gate error, ${s ? fmtInt(s) + " shots" : "exact"}</div>
         <div class="tt-row"><span>accuracy</span><b>${pct(g.accuracy)}</b></div><div class="tt-row"><span>${aucName}</span><b>${pct(g[aucKey])}</b></div>`);
       tr.append(td);
     }

@@ -5,7 +5,7 @@ const RZ = (q, theta) => ({ g: "RZ", q: [q], theta });
 
 export const PRESETS = [
   {
-    id: "superposition", name: "1 · Superposition", n: 1,
+    id: "superposition", name: "1. Superposition", n: 1,
     blurb: "One qubit, one rotation: from |0⟩ to a fair coin.",
     columns: [
       { label: "RY(π/2)", gates: [RY(0, PI / 2)], note: {
@@ -15,7 +15,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "phase", name: "2 · Phase & interference", n: 1,
+    id: "phase", name: "2. Phase & interference", n: 1,
     blurb: "RZ changes only phase — yet it changes the final answer.",
     columns: [
       { label: "RY(π/2)", gates: [RY(0, PI / 2)], note: {
@@ -29,11 +29,11 @@ export const PRESETS = [
         terms: ["Phase"] } },
       { label: "RY(π/2)", gates: [RY(0, PI / 2)], note: {
         title: "The same RY(π/2) now gives |0⟩!", body: "Because the phase was flipped, the RY rotation now carries the arrow back <b>up to |0⟩</b> instead of down to |1⟩. The amplitudes cancel instead of adding: that's <b>interference</b>, and it is what makes phase useful.",
-        terms: ["Interference", "Phase", "RY gate"], watch: "100% on |0⟩ — compare with what plain RY·RY would give." } },
+        terms: ["Interference", "Phase", "RY gate"], watch: "100% on |0⟩ — compare with what plain RY*RY would give." } },
     ],
   },
   {
-    id: "cnot0", name: "3 · CNOT, control = 0", n: 2,
+    id: "cnot0", name: "3. CNOT, control = 0", n: 2,
     blurb: "If the control is 0, nothing happens.",
     columns: [
       { label: "CNOT", gates: [{ g: "CNOT", q: [0, 1] }], note: {
@@ -42,7 +42,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "cnot1", name: "4 · CNOT, control = 1", n: 2,
+    id: "cnot1", name: "4. CNOT, control = 1", n: 2,
     blurb: "If the control is 1, the target flips. Still no entanglement.",
     columns: [
       { label: "X", gates: [{ g: "X", q: [0] }], note: {
@@ -53,7 +53,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "bell", name: "5 · Bell pair", n: 2,
+    id: "bell", name: "5. Bell pair", n: 2,
     blurb: "Superposition + CNOT = entanglement.",
     columns: [
       { label: "H", gates: [{ g: "H", q: [0] }], note: {
@@ -64,7 +64,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "ghz", name: "6 · GHZ state", n: 3,
+    id: "ghz", name: "6. GHZ state", n: 3,
     blurb: "Three qubits that always agree.",
     columns: [
       { label: "H", gates: [{ g: "H", q: [0] }], note: { title: "Hadamard on q0", body: "q0 goes into an equal superposition.", terms: ["Hadamard (H)"] } },
@@ -75,7 +75,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "mini", name: "7 · Mini classifier", n: 3,
+    id: "mini", name: "7. Mini classifier", n: 3,
     blurb: "Our circuit's recipe on 3 qubits: encode → rotate → CNOT ring.",
     columns: [
       { label: "Encode", gates: [RY(0, 0.9), RY(1, -0.6), RY(2, 0.3)], note: {
@@ -88,7 +88,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "cz", name: "8 · CZ gate", n: 2,
+    id: "cz", name: "8. CZ gate", n: 2,
     blurb: "CZ only flips a phase, so it needs an H to show up. CZ = CNOT with an H on the target.",
     columns: [
       { label: "H, H", gates: [{ g: "H", q: [0] }, { g: "H", q: [1] }], note: {
@@ -103,7 +103,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: "mini_cz", name: "9 · Mini classifier, CZ ring", n: 3,
+    id: "mini_cz", name: "9. Mini classifier, CZ ring", n: 3,
     blurb: "The same recipe as 7, with a CZ ring. Compare which qubits it can influence.",
     columns: [
       { label: "Encode", gates: [RY(0, 0.9), RY(1, -0.6), RY(2, 0.3)], note: {

@@ -9,7 +9,7 @@ const MODEL_STYLE = {
   "VQC, CZ ring": { color: "--s3", short: "CZ ring" },
 };
 const MODELS = Object.keys(MODEL_STYLE);
-const TITLES = { breast: "Breast ultrasound · 2 classes", path: "Colorectal tissue · 9 classes" };
+const TITLES = { breast: "Breast ultrasound, 2 classes", path: "Colorectal tissue, 9 classes" };
 const errPct = (v) => (v === 0 ? "0%" : `${+(v * 100).toFixed(2)}%`);
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const std = (a) => (a.length < 2 ? 0 : Math.sqrt(a.reduce((s, v) => s + (v - mean(a)) ** 2, 0) / (a.length - 1)));
@@ -40,7 +40,7 @@ export function renderScalingResults(body, tasks) {
        (default.qubit up to 8 qubits, the C++ lightning.qubit simulator from 10). The classical MLP is resized at every n to match the circuit's parameter count.`),
     inner);
   for (const t of avail) {
-    sw.append(h("button", { "data-k": t.key, onclick: () => { key = t.key; draw(); } }, TITLES[t.key].split(" · ")[0]));
+    sw.append(h("button", { "data-k": t.key, onclick: () => { key = t.key; draw(); } }, TITLES[t.key].split(", ")[0]));
   }
   body.append(card);
   const draw = () => {
@@ -134,7 +134,7 @@ function renderTaskScaling(wrap, t) {
       h("div", { class: "card-head", style: { marginBottom: "4px" } }, h("h4", {}, "Bigger circuits under noise"), esw),
       h("p", { class: "lead" }, `Circuits trained on an ideal simulator, run at increasing two-qubit gate error with ${fmtInt(ns.shots || 200)} shots
         (${fmtInt(ns.test_images || 0)} test images). Up to 8 qubits PennyLane's default.mixed simulates the noise exactly;
-        from 10 qubits Qiskit Aer samples one noisy trajectory per shot, so cost grows with shots × 2ⁿ and the noisy runs stop at ${Math.max(...nq)} qubits. The 14-qubit circuit has 28 CNOTs where the 6-qubit one has 12.`),
+        from 10 qubits Qiskit Aer samples one noisy trajectory per shot, so cost grows with shots × 2ⁿ and the noisy runs stop at ${Math.max(...nq)} qubits. The 12-qubit circuit has 24 two-qubit gates where the 6-qubit one has 12.`),
       nlg, nbox));
     requestAnimationFrame(drawNoise);
   }
@@ -162,8 +162,8 @@ export function renderScalingPanel(el, res, ctx) {
 
   const series = [
     { name: "Classical MLP (size-matched)", short: "MLP", color: css("--s1"), dash: true, values: rows.map((r) => r.classical[focus]) },
-    { name: `VQC, CNOT ring${noisy ? " · noisy" : ""}`, short: "CNOT", color: css("--s2"), values: rows.map((r) => r[noisy ? "CNOT_noisy" : "CNOT_ideal"][focus]) },
-    { name: `VQC, CZ ring${noisy ? " · noisy" : ""}`, short: "CZ", color: css("--s3"), values: rows.map((r) => r[noisy ? "CZ_noisy" : "CZ_ideal"][focus]) },
+    { name: `VQC, CNOT ring${noisy ? ", noisy" : ""}`, short: "CNOT", color: css("--s2"), values: rows.map((r) => r[noisy ? "CNOT_noisy" : "CNOT_ideal"][focus]) },
+    { name: `VQC, CZ ring${noisy ? ", noisy" : ""}`, short: "CZ", color: css("--s3"), values: rows.map((r) => r[noisy ? "CZ_noisy" : "CZ_ideal"][focus]) },
   ];
   el.innerHTML = "";
   const lg = h("div", { class: "legend" }), chart = h("div");

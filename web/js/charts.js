@@ -160,7 +160,8 @@ export class EntanglementWeb {
     this.n = n;
     const svg = this.svg;
     svg.innerHTML = "";
-    const R = n === 1 ? 0 : n === 2 ? 80 : 105, c = 150;
+    const R = n === 1 ? 0 : n === 2 ? 80 : n > 8 ? 118 : 105, c = 150;
+    const rr = n > 8 ? 19 : n > 6 ? 23 : 27, rd = rr - 7;     // node ring / disc radius: smaller for many qubits
     this.pos = [...Array(n).keys()].map((q) => {
       const a = -Math.PI / 2 + (q / n) * Math.PI * 2;
       return n === 2 ? [c + (q ? R : -R), c] : [c + R * Math.cos(a), c + R * Math.sin(a)];
@@ -176,11 +177,11 @@ export class EntanglementWeb {
     }
     this.nodes = this.pos.map(([x, y], q) => {
       const g = s("g");
-      const circ = 2 * Math.PI * 27;
-      g.append(s("circle", { class: "ring-bg", cx: x, cy: y, r: 27 }));
-      const ring = s("circle", { class: "ring", cx: x, cy: y, r: 27, "stroke-dasharray": `0 ${circ}`, transform: `rotate(-90 ${x} ${y})` });
+      const circ = 2 * Math.PI * rr;
+      g.append(s("circle", { class: "ring-bg", cx: x, cy: y, r: rr }));
+      const ring = s("circle", { class: "ring", cx: x, cy: y, r: rr, "stroke-dasharray": `0 ${circ}`, transform: `rotate(-90 ${x} ${y})` });
       g.append(ring);
-      g.append(s("circle", { cx: x, cy: y, r: 20, fill: qColor(q) }));
+      g.append(s("circle", { cx: x, cy: y, r: rd, fill: qColor(q) }));
       g.append(s("text", { class: "node-label", x, y, text: `q${q}` }));
       g.addEventListener("mousemove", (e) => showTip(e.clientX, e.clientY, `<div class="tt-title">q${q}</div><div class="tt-row"><span>entanglement / mixedness</span><b>${(g._s || 0).toFixed(2)} bit</b></div>`));
       g.addEventListener("mouseleave", hideTip);

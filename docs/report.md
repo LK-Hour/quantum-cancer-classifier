@@ -8,7 +8,7 @@
 
 ## Abstract
 
-We study whether a small variational quantum classifier (VQC) can classify medical images, and how it behaves under hardware-like noise. A frozen ImageNet-pretrained ResNet18 extracts 512 features from each image. A standardise → PCA → standardise pipeline compresses them to one number per qubit. Each number is turned into a rotation angle θ = (π/2)·tanh(z) and loaded into its qubit with an RY gate. The circuit then applies two layers of trainable RY/RZ rotations, each followed by a ring of entangling gates (CNOT or CZ), and is read out through ⟨Z⟩ measurements. Every quantum model is compared with classical models that receive exactly the same inputs: a size-matched multilayer perceptron (MLP) with almost the same number of parameters, and logistic regression. Two MedMNIST datasets are used: BreastMNIST (binary, 780 ultrasound images) and PathMNIST (9 classes, 107,180 histology patches).
+We study whether a small variational quantum classifier (VQC) can classify medical images, and how it behaves under hardware-like noise. A frozen ImageNet-pretrained ResNet18 extracts 512 features from each image. A standardise → PCA → standardise pipeline compresses them to one number per qubit. Each number is turned into a rotation angle θ = (π/2)*tanh(z) and loaded into its qubit with an RY gate. The circuit then applies two layers of trainable RY/RZ rotations, each followed by a ring of entangling gates (CNOT or CZ), and is read out through ⟨Z⟩ measurements. Every quantum model is compared with classical models that receive exactly the same inputs: a size-matched multilayer perceptron (MLP) with almost the same number of parameters, and logistic regression. Two MedMNIST datasets are used: BreastMNIST (binary, 780 ultrasound images) and PathMNIST (9 classes, 107,180 histology patches).
 
 With 6 qubits, the CNOT-ring VQC reaches a test AUC of **0.843** on BreastMNIST, against **0.868** for the MLP (about 0.79 against 0.85 when all 780 images are pooled in a cross-validation, §4.2.1). On the full PathMNIST dataset it reaches a macro-AUC of **0.912**, against **0.933**. Over 10 training seeds with bootstrap intervals, the BreastMNIST gap (−0.033 AUC, 95% interval [−0.104, +0.033]) is not statistically distinguishable from zero. The quantum model learns both tasks but never outperforms its classical counterpart.
 
@@ -57,7 +57,7 @@ RY rotates the state about the Y axis and changes the probabilities of reading 0
 **Variational quantum classifiers.** A VQC encodes data x into a quantum state, applies a parameterised circuit U(w), and measures an observable: f(x; w) = ⟨ψ(x)| U(w)† O U(w) |ψ(x)⟩. The output is a smooth function of w and is trained by gradient descent, much like a neural network [4]. On hardware, gradients are obtained with the parameter-shift rule. In simulation, they can be obtained by ordinary backpropagation.
 
 **Noise.** We use the **depolarizing channel**, which with probability p replaces a qubit's state by the maximally mixed state:
-ρ → (1 − 4p/3) ρ + (4p/3) · (I/2 ⊗ Tr_q ρ).
+ρ → (1 − 4p/3) ρ + (4p/3), (I/2 ⊗ Tr_q ρ).
 This is equivalent to applying X, Y or Z, each with probability p/3. **Readout error** flips a measured bit with probability r, which shrinks ⟨Z⟩ by a factor (1 − 2r).
 
 **Barren plateaus and light cones.** For random deep circuits, and for *global* cost functions even in shallow circuits, gradients vanish exponentially with the number of qubits [8, 9]. Whether an observable is local or global after it is propagated back through the circuit depends on the entangling gates. This is the *light cone* of the measurement, and it turns out to decide both trainability and noise robustness in our experiments (§5.10).
@@ -97,7 +97,7 @@ The official splits are used. The BreastMNIST labels (normal, benign, malignant)
 
 ```
 image ─► ResNet18 (frozen) ─► 512 features ─► Scaler → PCA(n) → Scaler ─► n numbers z
-      ─► angle encoding RY((π/2)·tanh z) ─► 2 × [RY, RZ on every qubit + CNOT/CZ ring] ─► ⟨Z⟩ ─► classical readout ─► prediction
+      ─► angle encoding RY((π/2)*tanh z) ─► 2 × [RY, RZ on every qubit + CNOT/CZ ring] ─► ⟨Z⟩ ─► classical readout ─► prediction
 ```
 
 The results come from three runs that share the same code (the `qcancer` package, which the notebook imports):
@@ -115,7 +115,7 @@ The notebook's Part C does not train its own copies of the 6–12 qubit models: 
 The circuit cannot take an image directly. This section describes, step by step, how one image becomes n rotation angles, one per qubit (n = 6 unless stated otherwise):
 
 ```
-image ─► ResNet18 ─► x ∈ ℝ⁵¹² ─► standardise ─► PCA ─► p ∈ ℝⁿ ─► standardise ─► z ∈ ℝⁿ ─► θ = (π/2)·tanh(z) ─► RY(θᵢ) on qubit i
+image ─► ResNet18 ─► x ∈ ℝ⁵¹² ─► standardise ─► PCA ─► p ∈ ℝⁿ ─► standardise ─► z ∈ ℝⁿ ─► θ = (π/2)*tanh(z) ─► RY(θᵢ) on qubit i
          (frozen)                 (512 → 512)   (512 → n)       (n → n)
 ```
 
@@ -196,7 +196,7 @@ Let X̃ be the N × 512 matrix of standardised training features. PCA computes t
 
 Each eigenvector vₖ is a *principal axis*: a direction in feature space, that is, a fixed weighted mix of all 512 ResNet features. Its eigenvalue λₖ is the variance of the training data along that axis. We keep the n axes with the largest variance, W = [v₁ … vₙ] (512 × n), and project each image onto them:
 
-  p = Wᵀ x̃ ∈ ℝⁿ,  pₖ = vₖ · x̃
+  p = Wᵀ x̃ ∈ ℝⁿ,  pₖ = vₖᵀx̃
 
 This step is linear, and its axes are fixed after training. The n scores are uncorrelated over the training set, so each qubit receives information that does not repeat another qubit's. Table 4.1 lists how much of the total variance each of the first six components retains.
 
@@ -219,7 +219,7 @@ PCA scores already have zero mean, so only the scale changes. This is the same a
 
 Each zₖ then becomes a rotation angle and is applied with an RY gate to qubit k − 1, which starts in |0⟩:
 
-  θₖ = (π/2) · tanh(zₖ) ∈ (−π/2, π/2)
+  θₖ = (π/2), tanh(zₖ) ∈ (−π/2, π/2)
 
   RY(θ)|0⟩ = cos(θ/2)|0⟩ + sin(θ/2)|1⟩,  Bloch vector (sin θ, 0, cos θ)
 
@@ -254,10 +254,10 @@ PCA is unsupervised: it keeps the directions of largest variance, which are not 
 ### 4.3 Quantum classifier
 For n features z₀ … z_{n−1}, the circuit (`VQC` in `qcancer/quantum_circuits.py`, a PennyLane `QNode` inside a PyTorch module) is:
 
-1. **Angle encoding:** `qml.RY(θᵢ)` on qubit i, with θᵢ = (π/2)·tanh(zᵢ) (§4.2.5).
+1. **Angle encoding:** `qml.RY(θᵢ)` on qubit i, with θᵢ = (π/2)*tanh(zᵢ) (§4.2.5).
 2. **L = 2 variational layers.** Each layer applies `qml.RY(w_{l,i,0})` then `qml.RZ(w_{l,i,1})` to every qubit i, followed by an entangling ring: CNOT(0→1), CNOT(1→2), …, CNOT(n−1→0), or the same ring with `qml.CZ` gates.
 3. **Measurement and readout:**
-   - *Binary:* measure ⟨Z₀⟩ on qubit 0 (`qml.expval(qml.PauliZ(0))`); p(malignant) = σ(a·⟨Z₀⟩ + b), with a trainable scale a and bias b.
+   - *Binary:* measure ⟨Z₀⟩ on qubit 0 (`qml.expval(qml.PauliZ(0))`); p(malignant) = σ(a*⟨Z₀⟩ + b), with a trainable scale a and bias b.
    - *9-class:* measure ⟨Z₀⟩ … ⟨Z_{n−1}⟩ on all qubits, then a linear layer (n → 9) and softmax, as in the original hybrid transfer-learning work [3].
 
 The parameter count is 2Ln + 2 for the binary case and 2Ln + 9n + 9 for the 9-class case. With n = 6 this gives **26** and **87** parameters. The initial values of all parameters are listed in §4.7.
@@ -288,7 +288,7 @@ Every circuit is built, trained and run with **PennyLane 0.45** [10] through its
 
 **Measurements.** Ideal devices return `qml.expval(qml.PauliZ(q))`. On noisy devices the circuit returns `qml.probs(wires=q)` per measured qubit and ⟨Z⟩ = P(0) − P(1); this gives the same values about 9× faster on `default.mixed`.
 
-**Circuit Lab** (`qcancer/circuit_lab_simulator.py`, ≤ 6 qubits, web app only): the circuit runs once on `default.mixed` with a `qml.Snapshot` after every column of gates. Each qubit's Bloch vector, its entanglement entropy, the pairwise mutual information and the register purity come from PennyLane's quantum-information functions (`qml.math.reduce_dm`, `vn_entropy`, `mutual_info`, `purity`); measurement shots come from `qml.sample`.
+**Circuit Lab** (`qcancer/circuit_lab_simulator.py`, 1–12 qubits, web app only): the circuit chosen on the Classify page, built from the same reusable blocks as the trained model, runs once with a `qml.Snapshot` after every column of gates, on `default.qubit` without gate noise and on `default.mixed` with gate noise up to 8 qubits. At 10–12 qubits with gate noise the steps are shown noise-free and the shots are sampled with noise on `qiskit.aer`. Each qubit's Bloch vector, its entanglement entropy, the pairwise mutual information and the register purity come from PennyLane's quantum-information functions (`qml.math.reduce_statevector` / `reduce_dm`, `vn_entropy`, `mutual_info`, `purity`); measurement shots come from `qml.sample`.
 
 **Parallel runs.** PennyLane simulates on the CPU, and one noisy circuit barely uses more than one core. Independent trainings (seeds, noise levels, qubit counts) and evaluations therefore run side by side in worker processes, one CPU thread each (`train_many` / `run_parallel` in `qcancer/core.py`; the number of workers adapts to the free memory). Noisy circuits are evaluated in chunks (256 images at 6 qubits, 16 at 8) so that the 4ⁿ density matrices fit in memory.
 
@@ -320,7 +320,7 @@ All baselines receive the same n features z:
 
 - **Majority class:** always predicts the most common class (a floor).
 - **Logistic regression:** a linear reference. It is class-balanced for BreastMNIST and has (n + 1) parameters per output.
-- **Size-matched MLP** (`MLP` in `qcancer/core.py`): one hidden ReLU layer whose width h is chosen so that its parameter count, n·h + h + h·k + k for k outputs, is as close as possible to the VQC's. At 6 qubits this gives **6-3-1** (25 parameters, against 26) for BreastMNIST and **6-5-9** (89, against 87) for PathMNIST.
+- **Size-matched MLP** (`MLP` in `qcancer/core.py`): one hidden ReLU layer whose width h is chosen so that its parameter count, n*h + h + h*k + k for k outputs, is as close as possible to the VQC's. At 6 qubits this gives **6-3-1** (25 parameters, against 26) for BreastMNIST and **6-5-9** (89, against 87) for PathMNIST.
 - **Logistic regression on all 512 features** (PathMNIST only, 4,617 parameters). It is not a fair competitor. It measures how much accuracy is available *before* the compression to 6 numbers.
 
 ### 4.7 Training configuration (hyper-parameters, weights and biases)
@@ -349,7 +349,7 @@ Every model, quantum and classical, is trained by the same loop (`train_model` i
 | Binary readout bias b | 1 | **0.0** | yes |
 | 9-class readout layer (n → 9) | 9 × n weights + 9 biases | PyTorch default (uniform in ±1/√n) | yes |
 | MLP weights and biases | per layer | PyTorch default (uniform in ±1/√fan-in) | yes |
-| Encoding angles θ = (π/2)·tanh(z) | n | computed from the image, not trained | no |
+| Encoding angles θ = (π/2)*tanh(z) | n | computed from the image, not trained | no |
 
 The scale a lets the model turn ⟨Z₀⟩, which lies between −1 and +1, into a confident probability: with a = 2 the output spans σ(−2) = 0.12 to σ(2) = 0.88 at the start, and training can widen it.
 
@@ -457,16 +457,18 @@ The CNOT-ring VQC clearly learns the task: an AUC of 0.82–0.84 is far above ch
 
 **Web-app model, accuracy over gate error × shots** (`scripts/train_main_6qubit_models.py`, trained ideal; finite shots averaged over 3 sampling seeds):
 
-| Gate error \ shots | 100 | 500 | 1,000 | 10,000 | exact |
-|---|---|---|---|---|---|
-| 0 | 0.746 | 0.729 | 0.750 | 0.765 | 0.756 |
-| 0.5% | 0.726 | 0.774 | 0.759 | 0.767 | 0.769 |
-| 1% | 0.744 | 0.771 | 0.767 | 0.769 | 0.763 |
-| 2% | 0.709 | 0.752 | 0.765 | 0.793 | 0.795 |
-| 5% | 0.679 | 0.750 | 0.769 | 0.806 | 0.795 |
-| 10% | 0.658 | 0.722 | 0.731 | 0.731 | 0.731 |
+| Gate error \ shots | 100 | 1,000 | 10,000 | exact |
+|---|---|---|---|---|
+| 0 | 0.722 | 0.761 | 0.759 | 0.756 |
+| 0.1% | 0.724 | 0.761 | 0.759 | 0.763 |
+| 0.2% | 0.722 | 0.763 | 0.761 | 0.763 |
+| 0.5% | 0.718 | 0.769 | 0.765 | 0.769 |
+| 1% | 0.718 | 0.780 | 0.774 | 0.763 |
+| 2% | 0.716 | 0.786 | 0.791 | 0.795 |
+| 5% | 0.686 | 0.780 | 0.793 | 0.795 |
+| 10% | 0.645 | 0.731 | 0.731 | 0.731 |
 
-The matching AUC at 1,000 shots is 0.827, 0.822, 0.826, 0.808, 0.760 and 0.638.
+The matching AUC at 1,000 shots is 0.838 (no gate error), 0.837 (0.5%), 0.835 (1%), 0.832 (2%), 0.799 (5%) and 0.655 (10%). Source: `artifacts/main_6qubit_models.pkl` (`breast.study.grid`).
 
 The binary task is very robust. With exact expectation values the AUC barely moves even at 10% gate error (0.813 → 0.811). With a single measured qubit, depolarizing noise mostly *rescales* ⟨Z₀⟩ towards 0, and a rescaling preserves the ranking of patients. What hurts is the combination of a shrunken signal **and** shot noise: the smaller ⟨Z₀⟩ becomes, the more the 1/√N sampling error dominates. AUC at 1,000 shots therefore falls to about 0.63 at 10%. The small accuracy *increase* at 2–5% comes from borderline images crossing the 0.5 threshold as the output shrinks. It is not a real improvement, because the threshold-free AUC falls. With 156 test images, one image equals 0.64 points. Training with noise recovers part of the loss at high noise (AUC 0.720 vs 0.629 at 10%; balanced accuracy 0.684 vs 0.505).
 
@@ -562,7 +564,7 @@ Training under noise lets the readout layer learn the reduced scale of the noisy
 
 The noise-aware models are **specialised**. The model trained at 5% reaches only 51.0% accuracy when run *without* noise, because its readout expects shrunken values. This is why the app and the study pick the model trained at the level closest to the target noise. A deployed system would need a reasonable estimate of the device's error rate.
 
-On BreastMNIST, the noise-aware models were within ±3 points of the trained-ideal model at every level, which is within the uncertainty of the small test set. This is consistent with §5.2: noise there mostly rescales the single output.
+On BreastMNIST (1,000 shots, model trained at the closest level), noise-aware training did **not** help: accuracy was +1.1 points at 0.5% gate error but −5.3 at 1%, −1.5 at 2%, −1.5 at 5% and −2.4 at 10% against the trained-ideal model, and AUC was lower at every level (for example 0.810 vs 0.835 at 1%). With 156 test images one image is 0.64 points, so these differences are mostly within the uncertainty of the small test set. This is consistent with §5.2: noise there mostly rescales the single output, which the trained-ideal model already tolerates.
 
 ### 5.7 Device-like noise profiles (1,000 shots)
 
@@ -582,15 +584,15 @@ On BreastMNIST, the noise-aware models were within ±3 points of the trained-ide
 
 | Profile | Accuracy | AUC | Noise-aware acc. (trained at) |
 |---|---|---|---|
-| Ideal simulator | 0.750 | 0.827 | — |
-| Quantinuum H2 | 0.767 | 0.832 | 0.759 (0.5%) |
-| IBM Heron | 0.759 | 0.824 | 0.778 (0.5%) |
-| Google Willow | 0.771 | 0.833 | 0.778 (0.5%) |
-| IonQ Aria | 0.754 | 0.821 | 0.763 (0.5%) |
-| IBM Eagle | 0.763 | 0.822 | 0.741 (1%) |
-| Early NISQ (~2019) | 0.776 | 0.808 | 0.754 (2%) |
+| Ideal simulator | 0.761 | 0.838 | — |
+| Quantinuum H2 | 0.763 | 0.838 | 0.771 (0.5%) |
+| IBM Heron | 0.767 | 0.836 | 0.780 (0.5%) |
+| Google Willow | 0.767 | 0.836 | 0.780 (0.5%) |
+| IonQ Aria | 0.778 | 0.836 | 0.784 (0.5%) |
+| IBM Eagle | 0.780 | 0.836 | 0.724 (1%) |
+| Early NISQ (~2019) | 0.782 | 0.830 | 0.774 (2%) |
 
-On PathMNIST, accuracy follows device quality: the higher the two-qubit and readout errors, the lower the accuracy. On the three best profiles (Quantinuum H2, IBM Heron, Google Willow) the trained-ideal model loses only 0.2–1.4 points, and the noise-aware model is 0.6–1.2 points lower still, which is within the ±2.7-point sampling uncertainty of the 300-image subset. Noise-aware training pays off on the noisier profiles: +0.6 points on IonQ Aria, +1.7 on IBM Eagle and +6.6 on the early-NISQ chip, where it recovers 6.6 of the 10.1 lost points (64.1% against the ideal simulator's 67.7%). On BreastMNIST, all device differences are within the uncertainty of the test set. The threshold-free AUC falls from 0.827 to 0.808 on the early-NISQ profile.
+On PathMNIST, accuracy follows device quality: the higher the two-qubit and readout errors, the lower the accuracy. On the three best profiles (Quantinuum H2, IBM Heron, Google Willow) the trained-ideal model loses only 0.2–1.4 points, and the noise-aware model is 0.6–1.2 points lower still, which is within the ±2.7-point sampling uncertainty of the 300-image subset. Noise-aware training pays off on the noisier profiles: +0.6 points on IonQ Aria, +1.7 on IBM Eagle and +6.6 on the early-NISQ chip, where it recovers 6.6 of the 10.1 lost points (64.1% against the ideal simulator's 67.7%). On BreastMNIST, all device differences are within the uncertainty of the test set (the accuracy rises slightly with noise for the threshold reason explained in §5.2). The threshold-free AUC falls only from 0.838 to 0.830 on the early-NISQ profile.
 
 ### 5.8 More qubits: scaling from 6 to 12
 
@@ -682,30 +684,35 @@ web-app models, without retraining (`scripts/run_error_mitigation_study.py`; met
 we report the mean distance between the measured ⟨Z⟩ and the noise-free circuit's ⟨Z⟩, which is what mitigation
 targets directly.
 
-**With exact expectation values, both techniques work as intended.** REM removes readout error completely. ZNE
-removes 92% of the ⟨Z⟩ error at 1% gate error and 77% at 2% on PathMNIST (97% and 78% on BreastMNIST). Combined, they
-bring PathMNIST to within 0.3 points of the noise-free accuracy (63.5–63.8% vs 63.8%) on every current device profile,
-from 60.3–63.3% unmitigated, and lift the early-NISQ profile from 54.5% to 61.5%. At 5% gate error, ZNE raises PathMNIST accuracy from 43.0% to 50.6%. BreastMNIST
-changes are within one or two test images.
+**With exact expectation values, both techniques work as intended.** REM removes readout error completely (the mean ⟨Z⟩
+error falls to 0.000 at every readout level tested). ZNE removes 92% of the ⟨Z⟩ error at 1% gate error and 77% at 2% on
+PathMNIST (97% and 79% on BreastMNIST). On the 200-image PathMNIST subset the noise-free accuracy is 67.0%. Combined, REM
+and ZNE bring every current device profile to within 1 point of it (66.0–67.0%, from 63.5–65.0% unmitigated), and lift
+the early-NISQ profile from 58.0% to 64.5%. At 5% gate error, ZNE raises PathMNIST accuracy from 46.0% to 53.0%.
+BreastMNIST accuracy changes by at most 4 of the 156 test images, and its AUC stays between 0.842 and 0.843.
 
-**With 1,000 shots, the picture reverses on good hardware** (accuracy, mean of 3 sampling runs):
+**With 1,000 shots, the picture reverses on good hardware** (accuracy, mean of 3 sampling runs; PathMNIST on the same
+200-image subset, whose noise-free accuracy at 1,000 shots is 64.7%):
 
 | Profile | PathMNIST none | REM | ZNE | REM + ZNE | BreastMNIST none | REM + ZNE |
 |---|---|---|---|---|---|---|
-| Quantinuum H2 | 0.626 | 0.626 | 0.598 | 0.597 | 0.769 | 0.759 |
-| IBM Heron | 0.618 | 0.619 | 0.593 | 0.594 | 0.763 | 0.748 |
-| Google Willow | 0.617 | 0.619 | 0.596 | 0.595 | 0.763 | 0.726 |
-| IonQ Aria | 0.605 | 0.607 | 0.596 | 0.596 | 0.769 | 0.769 |
-| IBM Eagle | 0.597 | 0.604 | 0.589 | 0.590 | 0.778 | 0.759 |
-| Early NISQ (~2019) | 0.543 | 0.554 | 0.567 | 0.572 | 0.769 | 0.741 |
+| Quantinuum H2 | 0.642 | 0.642 | 0.635 | 0.635 | 0.763 | 0.763 |
+| IBM Heron | 0.635 | 0.635 | 0.628 | 0.628 | 0.767 | 0.756 |
+| Google Willow | 0.638 | 0.637 | 0.630 | 0.632 | 0.767 | 0.761 |
+| IonQ Aria | 0.628 | 0.628 | 0.610 | 0.612 | 0.778 | 0.763 |
+| IBM Eagle | 0.618 | 0.618 | 0.613 | 0.610 | 0.780 | 0.756 |
+| Early NISQ (~2019) | 0.577 | 0.575 | 0.600 | 0.610 | 0.782 | 0.769 |
 
-REM gives a small, consistent gain (up to +1.1 points on PathMNIST). ZNE hurts on every modern profile and helps only
-on the early-NISQ chip (+2.9 points with REM). The reason is variance: the extrapolation weights (15/8, −5/4, 3/8)
-multiply the shot noise of each run about 2.3×. At 1,000 shots the shot noise in ⟨Z⟩ (about 0.025) is larger than the
-gate-noise bias on today's devices, so ZNE trades a small bias for a larger random error (mean ⟨Z⟩ error 0.035 →
-0.056 on IBM Heron, but 0.115 → 0.067 on the early-NISQ chip). ZNE is worth its cost only when gate noise dominates,
-or with enough shots to pay for the extra variance. Noise-aware training (§5.6) costs no extra shots at inference
-and was the more effective defence for this classifier.
+Source: `artifacts/error_mitigation_results.pkl` (and `artifacts/log_error_mitigation_study.txt`).
+
+At 1,000 shots REM gives no measurable gain on PathMNIST (−0.2 to 0.0 points). ZNE lowers accuracy on all five current
+profiles (by 0.5 to 1.8 points) and helps only on the early-NISQ chip (+2.3 points; +3.3 with REM). The reason is
+variance: the extrapolation weights (15/8, −5/4, 3/8) multiply the shot noise of each run about 2.3×. At 1,000 shots the
+shot noise in ⟨Z⟩ (about 0.023 with no gate noise) is larger than the gate-noise bias on today's devices, so ZNE trades a
+small bias for a larger random error (mean ⟨Z⟩ error 0.035 → 0.055 on IBM Heron with REM + ZNE, but 0.117 → 0.067 on the
+early-NISQ chip). ZNE is worth its cost only when gate noise dominates, or with enough shots to pay for the extra
+variance. Noise-aware training (§5.6) costs no extra shots at inference and was the more effective defence for this
+classifier.
 
 **Mitigation at 6–12 qubits** (`scripts/run_error_mitigation_scaling_study.py`, 199 min). Larger circuits have more
 gates, so one might expect more gate-error bias for ZNE to remove. We tested this on the trained-ideal CNOT-ring and
@@ -796,11 +803,10 @@ In simulation, today's best devices would cost about one accuracy point.
 - **Python package `qcancer`:** the PennyLane circuit, noise models and device choice (`quantum_circuits.py`), feature pipeline, classical baselines and parallel training (`core.py`), error mitigation (`error_mitigation.py`), Circuit Lab runs (`circuit_lab_simulator.py`), device profiles (`device_noise_profiles.py`), input check (`ood.py`), inference service (`inference_service.py`).
 - **`scripts/train_main_6qubit_models.py`:** trains the 6-qubit web-app models and runs the noise, shots and device study (`artifacts/main_6qubit_models.pkl`, `artifacts/log_train_main_6qubit_models.txt`).
 - **`scripts/train_scaling_6to12_qubit_models.py`:** the 6–12 qubit scaling study for the web app (14 qubits omitted: hardware limitation) (`artifacts/scaling_6to12_qubit_models.pkl`, `artifacts/log_train_scaling_6to12_qubit_models.txt`).
-- **Web application** (`app.py`, FastAPI + plain JavaScript), with four pages:
+- **Web application** (`app.py`, FastAPI + plain JavaScript), with three pages:
   - *Classify:* test images with true labels and a class filter, or an uploaded image. Classical, ideal-quantum and noisy-quantum predictions with ✓/✗ and a running score. Hardware panel: device profile, gate error, readout error, shots, trained-ideal vs noise-aware model. Circuit-size selector (6–12 qubits, CNOT or CZ ring; 14 greyed out as a hardware limitation), a "same image, more qubits" table, and the image's feature-to-angle table.
   - *Circuit Lab:* animated step-by-step circuit with Bloch spheres, entanglement web, outcome histogram, shot-by-shot measurement with readout flips, feature sliders, and 9 teaching presets (superposition, phase and interference, CNOT with control 0 and 1, Bell pair, GHZ state, mini classifier, the CZ gate, and a mini classifier with a CZ ring).
   - *Results:* test metrics, device profiles, trained-ideal vs noise-aware models, accuracy heatmap over gate error × shots, and the qubit-scaling results.
-  - *Learn:* the pipeline, how 512 features become 6 qubit angles, the circuit step by step, and a glossary.
 
 ---
 

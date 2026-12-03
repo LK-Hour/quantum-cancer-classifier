@@ -23,19 +23,19 @@
         <line x1="16" y1="16" x2="23" y2="7" stroke="#00a76f" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="23" cy="7" r="2.6" fill="#00a76f"/>
       </svg>
-      <div>Quantum Cancer Lab<small>Hybrid VQC · 6–12 qubits</small></div>
+      <div>Quantum Cancer Lab<small>Hybrid VQC, 6–12 qubits</small></div>
     </div>
-    <nav class="nav" id="nav">
-      <button data-view="classify" class="active">Classify</button>
-      <button data-view="lab">Circuit Lab</button>
-      <button data-view="results">Results</button>
-      <button data-view="learn">Learn</button>
+    <nav class="topnav" id="nav" aria-label="Sections">
+      <button data-view="classify" class="active" title="Run the model on an image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span>Classify</span></button>
+      <button data-view="lab" title="Watch the circuit step by step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7h20M2 17h20"/><rect x="5" y="4" width="6" height="6" rx="1.5" fill="var(--surface-solid)"/><circle cx="16" cy="7" r="1.8" fill="currentColor"/><path d="M16 7v10"/><circle cx="16" cy="17" r="3"/></svg><span>Circuit Lab</span></button>
+      <button data-view="results" title="Test-set metrics and studies"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Results</span></button>
     </nav>
-    <div class="spacer"></div>
-    <span class="chip" id="device-chip"><span class="dot"></span><span>connecting…</span></span>
-    <button class="icon-btn" id="theme-btn" title="Toggle light / dark theme" aria-label="Toggle theme">
+    <div class="topbar-right">
+      <span class="chip" id="device-chip"><span class="dot"></span><span>connecting…</span></span>
+      <button class="icon-btn" id="theme-btn" title="Toggle light / dark theme" aria-label="Toggle theme">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
+    </div>
   </header>
 
   <main>
@@ -65,7 +65,7 @@
               <div class="scan"></div>
             </label>
             <div class="gallery-head">
-              <div><b>Test-set images</b><div class="hint">never seen in training · true label shown</div></div>
+              <div><b>Test-set images</b><div class="hint">never seen in training, true label shown</div></div>
               <div class="gallery-tools">
                 <select id="gallery-class" aria-label="Filter by class"></select>
                 <button class="icon-btn" id="gallery-shuffle" title="Show other images" aria-label="Shuffle images">
@@ -99,7 +99,7 @@
               <span class="hint">How many times the circuit is run and measured. 0 = exact (infinite shots).</span>
             </div>
             <div class="field" id="circuit-field">
-              <div class="field-row"><span>Circuit size</span><output id="circuit-out">6 qubits · CNOT ring</output></div>
+              <div class="field-row"><span>Circuit size</span><output id="circuit-out">6 qubits, CNOT ring</output></div>
               <div class="segmented full" id="qubit-switch"></div>
               <div style="height:8px"></div>
               <div class="segmented full" id="ring-switch">
@@ -133,7 +133,7 @@
           <div class="card">
             <div class="card-head">
               <h3><span class="step-num">3</span>Prediction</h3>
-              <button class="btn primary" id="to-lab" disabled>
+              <button class="btn primary locked" id="to-lab" aria-disabled="true" data-lock-reason="Not available yet&#10;Pick or upload an image first.">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Watch it run on the circuit
               </button>
             </div>
@@ -162,7 +162,7 @@
           <div class="card">
             <div class="card-head">
               <h3 id="features-title">6 features → 6 qubit rotations</h3>
-              <span class="sub">θ = (π/2)·tanh(z)</span>
+              <span class="sub">θ = (π/2)*tanh(z)</span>
             </div>
             <div id="features"><div class="empty small">ResNet18 → PCA gives 6 numbers; each one turns one qubit.</div></div>
           </div>
@@ -181,9 +181,9 @@
     <!-- ======================================================= LAB -->
     <section class="view" id="view-lab">
       <div class="hero">
-        <div class="eyebrow">Circuit Lab · step-by-step simulation</div>
+        <div class="eyebrow">Circuit Lab, step-by-step simulation</div>
         <h1>Watch the qubits <span class="grad-text">rotate, entangle and collapse</span></h1>
-        <p>Every step below is computed with PennyLane's density-matrix simulator (default.mixed) on the trained circuit. Press play, or click any
+        <p>Every step below is computed with PennyLane on the trained circuit you picked on Classify (6-12 qubits, CNOT or CZ ring). Press play, or click any
           gate in the circuit to jump to it. Drag a Bloch sphere to rotate the view.</p>
       </div>
 
@@ -233,7 +233,7 @@
           <div class="card">
             <div class="card-head">
               <h3>Bloch spheres <span class="sub">— one per qubit</span></h3>
-              <span class="sub">arrow length 1 = pure · shorter = entangled or noisy</span>
+              <span class="sub">arrow length 1 = pure, shorter = entangled or noisy</span>
             </div>
             <div class="bloch-grid" id="blochs"></div>
           </div>
@@ -270,16 +270,6 @@
       <div id="results-body" class="stack"></div>
     </section>
 
-    <!-- ======================================================= LEARN -->
-    <section class="view" id="view-learn">
-      <div class="hero">
-        <div class="eyebrow">How it works</div>
-        <h1>From pixels to <span class="grad-text">qubits</span> and back</h1>
-        <p>The whole pipeline in five steps. The quantum part is a small variational circuit: a tiny neural network
-          whose "neurons" are qubit rotations.</p>
-      </div>
-      <div id="learn-body" class="stack"></div>
-    </section>
   </main>
 
   <footer>Educational research prototype for a Quantum Computing course project (CADT). <b>Not a medical diagnostic tool.</b></footer>
