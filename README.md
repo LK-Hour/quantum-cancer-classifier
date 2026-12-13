@@ -163,3 +163,22 @@ Live demo: https://huggingface.co/spaces/LK-Hour06/quantum-cancer-classifier
 - MedMNIST datasets download on first run to `~/.medmnist/`.
 - The GTX 1650 has 4 GB VRAM: if ResNet18 feature extraction runs out of memory, lower `batch_size` in
   `FeatureExtractor.__call__` (`qcancer/core.py`).
+
+## AI Acknowledgment
+
+The students acknowledge the use of ChatGPT and Claude Opus 5.5 to assist with literature review, draft report
+schema, and exploring possible project topics in quantum machine learning for medical image classification. The
+prompts used are “Give us 10 topics project related to quantum computing and machine learning then give us
+step-by-step implementation for the project divided between 5 members” and “Draw the project system architecture
+and explanation”. The output from these prompts was used to help us organize the project workflow according to the
+timeline and skill set between the members.
+
+For the code, AI assisted only with supporting technical understanding, creating the web application interface, and
+explaining programming-related concepts, mostly related to the quantum part (circuit design, error mitigation, etc.).
+We also used Claude Code to write commit messages and push changes to GitHub. We designed and wrote the core quantum
+circuits, variational layers, encoding, noise models, training logic and evaluation pipelines ourselves, then
+reviewed, tested, and verified all AI-assisted parts.
+
+While the students acknowledge the usage of AI, the students maintain that they, Loem Kimhour, Lorn Thornpunleu,
+Panha VirakTitya, Luy Virak, and Ly Kimkheng, are the sole creators of this work and take full responsibility for the
+content therein, as outlined in CADT policies.
